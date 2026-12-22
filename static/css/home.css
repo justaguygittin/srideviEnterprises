@@ -379,23 +379,3 @@ File    : home.css
 
 }
 
-.map-placeholder {
-
-    min-height: 300px;
-    border-radius: 14px;
-    background: linear-gradient(135deg, #1E4FA3, #0F2E6E);
-    color: #ffffff;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    font-size: 1.1rem;
-
-}
-
-.map-placeholder i {
-
-    font-size: 2.5rem;
-
-}

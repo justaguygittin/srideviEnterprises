@@ -1,6 +1,6 @@
 """
-Showroom map on the Contact page. Read-only: renders /contact with
-patched configuration; never touches the database.
+Showroom map on the Contact and home pages. Renders both with patched
+configuration; never writes to the database.
 
 Run: venv/Scripts/python.exe -m unittest tests.test_showroom_map
 """
@@ -30,12 +30,12 @@ class ShowroomMapTests(unittest.TestCase):
         app.config["TESTING"] = True
         self.client = app.test_client()
 
-    def _get_contact(self, query, address="1 Test Road, Testville"):
+    def _get_contact(self, query, address="1 Test Road, Testville", path="/contact"):
         embed, directions = _urls(query)
         with mock.patch.object(Config, "SHOWROOM_MAP_EMBED_URL", embed), \
              mock.patch.object(Config, "SHOWROOM_DIRECTIONS_URL", directions), \
              mock.patch.object(Config, "BUSINESS_ADDRESS", address):
-            response = self.client.get("/contact")
+            response = self.client.get(path)
         self.assertEqual(response.status_code, 200)
         return response.get_data(as_text=True)
 
@@ -52,6 +52,16 @@ class ShowroomMapTests(unittest.TestCase):
         html = self._get_contact("", address="")
         self.assertNotIn('id="map-title"', html)
         self.assertNotIn("google.com/maps", html)
+
+    def test_home_page_map(self):
+        html = self._get_contact("Sridevi Enterprises, Testville", path="/")
+        self.assertIn("https://www.google.com/maps?q=Sridevi+Enterprises%2C+Testville&amp;output=embed", html)
+        self.assertIn("Get Directions", html)
+        self.assertNotIn("map coming soon", html)
+
+        html = self._get_contact("", address="", path="/")
+        self.assertNotIn("google.com/maps", html)
+        self.assertNotIn("map coming soon", html)
 
     def test_query_is_url_encoded(self):
         html = self._get_contact('Shop "A" & <b>Co</b>')

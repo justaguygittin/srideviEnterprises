@@ -1143,7 +1143,7 @@ Added after Admin Invoice Number Configuration (unreleased; `APP_VERSION` unchan
 
 - **No API key**: the key-less embed `https://www.google.com/maps?q=<query>&output=embed` in a lazy-loaded iframe, plus a "Get Directions" link to the official Maps URL `https://www.google.com/maps/dir/?api=1&destination=<query>` (new tab, `noopener noreferrer`). No Maps JavaScript API, billing account or new dependency.
 - **Query**: `SHOWROOM_MAP_QUERY` (optional), else `BUSINESS_ADDRESS`; whitespace collapsed, capped at 200 chars, URL-encoded with `quote_plus`. Both blank → the whole map section is not rendered. A postal address may resolve to a nearby street rather than the shop, so production should use `latitude,longitude` or the exact Google Maps listing name.
-- No database change. The map appears only on `/contact` (not the footer or home page).
+- No database change. The map appears on `/contact` and in the home page's "Visit Us" section (`templates/customer/home.html`, reusing `.contact-map-frame` from `products.css`); not in the footer.
 
 ## Business Rules
 
