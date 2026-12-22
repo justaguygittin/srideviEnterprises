@@ -11,6 +11,7 @@ Author  : Srikar
 import os
 import re
 from pathlib import Path
+from urllib.parse import quote_plus
 from dotenv import load_dotenv
 
 
@@ -96,6 +97,17 @@ def _whatsapp_number(raw: str) -> str:
         return ""
 
     return digits
+
+
+def _map_query(raw: str) -> str:
+    """
+    Normalise the showroom map search text: collapse whitespace (a
+    multi-line address becomes one line) and cap the length so a mistaken
+    paste cannot produce an absurd URL. "" switches the map off.
+    """
+
+    value = re.sub(r"\s+", " ", raw or "").strip()
+    return value[:200]
 
 
 class Config:
@@ -257,6 +269,30 @@ class Config:
     # deployment only ever configures each detail once.
     BUSINESS_PHONE_HREF = _telephone_href(BUSINESS_PHONE)
     BUSINESS_WEBSITE_HREF = _website_href(BUSINESS_WEBSITE)
+
+    # ---------------------------------------------------------------------
+    # Showroom map (Contact page "Find Our Showroom")
+    #
+    # SHOWROOM_MAP_QUERY is what Google Maps searches for: the showroom's
+    # name and city as it appears on Google Maps (e.g. "Sridevi
+    # Enterprises, <town>"), a full address, or "latitude,longitude".
+    # Optional - when blank, BUSINESS_ADDRESS is used. When both are blank
+    # the map section is not rendered at all.
+    #
+    # Uses the public, key-less Google Maps embed and Maps URLs: no API
+    # key, no billing account, nothing secret.
+    # ---------------------------------------------------------------------
+    SHOWROOM_MAP_QUERY = _map_query(
+        os.getenv("SHOWROOM_MAP_QUERY", "").strip() or BUSINESS_ADDRESS
+    )
+    SHOWROOM_MAP_EMBED_URL = (
+        "https://www.google.com/maps?q=" + quote_plus(SHOWROOM_MAP_QUERY) + "&output=embed"
+        if SHOWROOM_MAP_QUERY else ""
+    )
+    SHOWROOM_DIRECTIONS_URL = (
+        "https://www.google.com/maps/dir/?api=1&destination=" + quote_plus(SHOWROOM_MAP_QUERY)
+        if SHOWROOM_MAP_QUERY else ""
+    )
 
     # ---------------------------------------------------------------------
     # WhatsApp click-to-chat (wa.me)

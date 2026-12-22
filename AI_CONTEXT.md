@@ -1137,6 +1137,14 @@ Added after Password Management (unreleased; `APP_VERSION` unchanged). Code: `se
 - **Admin setting**: Admin-only (`_admin_only` runs before `@csrf_protect`, so an Employee always gets 403, even on a token-less POST). Requires the confirm checkbox, the Admin's own password (`check_password_hash` on `Users.Password`; role re-checked in the service; rate-limited `invoice_number_reauth` 5/15 min) and CSRF. The new value must be a plain whole number 1–99,999,999 (commas tolerated), **strictly greater than the current next number** (increase only; equal = "no change") **and greater than the highest issued number** — checked under the same row lock plus a locking read of `MAX(InvoiceNumber)`. Each accepted change writes `InvoiceNumberAudit` (AdminUserID, OldNextNumber, NewNextNumber, HighestIssued, `ChangedAt` UTC) in the same transaction and logs a WARNING. The page lists the 10 most recent changes. Not reachable from the public site.
 - **Tests** (`tests/test_invoice_numbering.py`, local DB only): set 1001 → next invoice 1001, then 1002; reject used/lower/unchanged; invalid input, confirm/password/CSRF, reauth throttle; Employee 403 / anonymous redirect; 8 concurrent threads get unique contiguous numbers; existing invoices and their PDF numbers unchanged; DB error / injected failure after allocation leaves the sequence untouched; GST, round-off, words and row price overrides unchanged; 99,999,999 upper limit. Test rows are deleted and `NextNumber` restored afterwards (dev `AUTO_INCREMENT` values advance — internal only).
 
+## Showroom Map Integration
+
+Added after Admin Invoice Number Configuration (unreleased; `APP_VERSION` unchanged). Replaces the Contact page's "Find Our Showroom" placeholder. Code: `config.py` (`_map_query`, `SHOWROOM_MAP_QUERY`, `SHOWROOM_MAP_EMBED_URL`, `SHOWROOM_DIRECTIONS_URL`), `app.py: inject_business_details()` (`business.map_embed_url`, `business.directions_url`), `templates/customer/contact.html`, `static/css/products.css` (`.contact-map-*`), tests `tests/test_showroom_map.py`.
+
+- **No API key**: the key-less embed `https://www.google.com/maps?q=<query>&output=embed` in a lazy-loaded iframe, plus a "Get Directions" link to the official Maps URL `https://www.google.com/maps/dir/?api=1&destination=<query>` (new tab, `noopener noreferrer`). No Maps JavaScript API, billing account or new dependency.
+- **Query**: `SHOWROOM_MAP_QUERY` (optional), else `BUSINESS_ADDRESS`; whitespace collapsed, capped at 200 chars, URL-encoded with `quote_plus`. Both blank → the whole map section is not rendered. A postal address may resolve to a nearby street rather than the shop, so production should use `latitude,longitude` or the exact Google Maps listing name.
+- No database change. The map appears only on `/contact` (not the footer or home page).
+
 ## Business Rules
 
 Financial information must never appear in the customer website or the employee portal.

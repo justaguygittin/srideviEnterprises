@@ -93,14 +93,29 @@ Author  : Srikar
             </section>
         </div>
 
+        {# Rendered only when SHOWROOM_MAP_QUERY or BUSINESS_ADDRESS is set
+           (config.py). Key-less Google Maps embed, lazy-loaded so Google is
+           only contacted when the visitor scrolls near the map. #}
+        {% if business.map_embed_url %}
         <section class="contact-map-section" aria-labelledby="map-title">
-            <h2 id="map-title">Find Our Showroom</h2>
-            <!-- TODO: Replace placeholder map with Google Maps in a future phase. -->
-            <div class="contact-map-placeholder" role="img" aria-label="Showroom location map placeholder">
-                <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
-                <span>Showroom location map coming soon</span>
+            <div class="contact-map-header">
+                <h2 id="map-title">Find Our Showroom</h2>
+                <a class="btn btn-primary" id="showroom-directions-link" href="{{ business.directions_url }}" target="_blank" rel="noopener noreferrer">
+                    <i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i> Get Directions
+                </a>
             </div>
+            <div class="contact-map-frame">
+                <iframe src="{{ business.map_embed_url }}"
+                        title="Map showing the Sridevi Enterprises showroom"
+                        loading="lazy"
+                        referrerpolicy="no-referrer-when-downgrade"
+                        allowfullscreen></iframe>
+            </div>
+            {% if business.address %}
+            <p class="contact-map-address"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> {{ business.address }}</p>
+            {% endif %}
         </section>
+        {% endif %}
 
         <section class="contact-faq-section" aria-labelledby="faq-title">
             <h2 id="faq-title">Frequently Asked Questions</h2>

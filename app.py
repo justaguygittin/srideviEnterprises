@@ -270,6 +270,8 @@ def inject_business_details():
             "website": Config.BUSINESS_WEBSITE,
             "website_href": Config.BUSINESS_WEBSITE_HREF,
             "hours": Config.BUSINESS_HOURS,
+            "map_embed_url": Config.SHOWROOM_MAP_EMBED_URL,
+            "directions_url": Config.SHOWROOM_DIRECTIONS_URL,
         }
     }
 

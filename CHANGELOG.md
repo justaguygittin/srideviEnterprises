@@ -23,6 +23,13 @@ version string is `Config.APP_VERSION` in `config.py`, surfaced at runtime via
 
 ### Added
 
+- **Showroom map on the Contact page** — replaces the "map coming soon"
+  placeholder with an embedded Google Map and a "Get Directions" button.
+  Key-less Google Maps embed/URLs (no API key, no billing, no new
+  dependency), lazy-loaded. Optional new `.env` key `SHOWROOM_MAP_QUERY`
+  (falls back to `BUSINESS_ADDRESS`; the section is hidden when both are
+  blank). No database change.
+
 - **Admin Invoice Number Settings** (`/admin/invoice-numbering`) — an Admin can
   set the number the next invoice receives (e.g. 1001 → 1001, 1002, …). Increase
   only: the new value must be above the current next number and every issued

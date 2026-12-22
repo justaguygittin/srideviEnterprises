@@ -744,24 +744,61 @@ Author  : Srikar
 
 }
 
-.contact-map-placeholder {
+.contact-map-header {
 
     align-items: center;
-    background: linear-gradient(135deg, #1E4FA3, #0F2E6E);
-    border-radius: 14px;
-    color: #ffffff;
     display: flex;
-    flex-direction: column;
-    font-size: 1.1rem;
+    flex-wrap: wrap;
     gap: 12px;
-    justify-content: center;
-    min-height: 320px;
+    justify-content: space-between;
+    margin-bottom: 16px;
 
 }
 
-.contact-map-placeholder i {
+.contact-map-header h2 {
 
-    font-size: 2.5rem;
+    margin-bottom: 0;
+
+}
+
+.contact-map-frame {
+
+    border: 1px solid #D0D5DD;
+    border-radius: 14px;
+    height: 400px;
+    overflow: hidden;
+
+}
+
+.contact-map-frame iframe {
+
+    border: 0;
+    display: block;
+    height: 100%;
+    width: 100%;
+
+}
+
+.contact-map-address {
+
+    color: #475467;
+    margin: 12px 0 0;
+
+}
+
+.contact-map-address i {
+
+    color: #1E4FA3;
+
+}
+
+@media (max-width: 576px) {
+
+    .contact-map-frame {
+
+        height: 300px;
+
+    }
 
 }
 
