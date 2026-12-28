@@ -1,0 +1,354 @@
+/*
+=========================================================
+Project : Sridevi Enterprises
+File    : dashboard.css
+Purpose : Employee/Admin dashboard (templates/employee/dashboard.html).
+
+Author  : Srikar
+=========================================================
+*/
+
+.dashboard {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 1.75rem 2.25rem 2.5rem;
+    color: #1B2433;
+}
+
+.dashboard h1,
+.dashboard h2 {
+    margin: 0;
+    font-family: 'Poppins', sans-serif;
+    font-weight: 600;
+}
+
+.dashboard h1 {
+    font-size: 1.6rem;
+    overflow-wrap: anywhere;
+}
+
+.dashboard h2 {
+    font-size: 1rem;
+}
+
+.dash-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+}
+
+.dash-date,
+.dash-muted {
+    margin: 0;
+    color: #55606F;
+}
+
+.dash-search {
+    flex: 0 1 360px;
+    min-width: 240px;
+    display: flex;
+    align-items: center;
+    background: #fff;
+    border: 1px solid #C6CFDD;
+    border-radius: 8px;
+}
+
+.dash-search:focus-within {
+    border-color: #1E4FA3;
+    box-shadow: 0 0 0 0.2rem rgba(30, 79, 163, 0.25);
+}
+
+.dash-search input {
+    flex: 1;
+    min-width: 0;
+    height: 46px;
+    padding: 0 0 0 1rem;
+    border: 0;
+    outline: 0;
+    background: transparent;
+}
+
+.dash-search button {
+    width: 48px;
+    height: 46px;
+    border: 0;
+    background: transparent;
+    color: #1E4FA3;
+}
+
+/* Quick actions */
+.dash-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.dash-hero {
+    flex: 1 1 300px;
+    min-height: 128px;
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    padding: 1.25rem 1.75rem;
+    border-radius: 12px;
+    background: #1E4FA3;
+    color: #fff;
+    text-decoration: none;
+}
+
+.dash-hero:hover {
+    background: #173F85;
+    color: #fff;
+}
+
+.dash-hero i {
+    font-size: 2.6rem;
+}
+
+.dash-hero strong {
+    display: block;
+    font: 600 1.75rem/1.3 'Poppins', sans-serif;
+}
+
+.dash-tiles {
+    flex: 1.5 1 300px;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.dash-tile {
+    min-height: 108px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding: 1rem 1.1rem;
+    border: 1px solid #C6CFDD;
+    border-radius: 12px;
+    background: #fff;
+    color: #1B2433;
+    text-decoration: none;
+}
+
+.dash-tile:hover {
+    border-color: #1E4FA3;
+    background: #F0F5FF;
+    color: #1B2433;
+}
+
+.dash-tile i {
+    color: #1E4FA3;
+    font-size: 1.5rem;
+}
+
+.dash-tile strong {
+    display: block;
+    font: 600 1.1rem/1.3 'Poppins', sans-serif;
+}
+
+.dash-tile span span {
+    color: #55606F;
+    font-size: 0.875rem;
+}
+
+.dash-hero:focus-visible,
+.dash-tile:focus-visible {
+    outline: 3px solid #6C9BE8;
+    outline-offset: 2px;
+}
+
+/* Cards */
+.dash-card {
+    min-width: 0;
+    padding: 1.25rem 1.5rem;
+    border: 1px solid #DDE3EC;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.dash-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+}
+
+.dash-card-head a,
+.stock-figure-link {
+    color: #1E4FA3;
+    font-weight: 500;
+}
+
+.stock-bar {
+    display: flex;
+    gap: 3px;
+    height: 16px;
+    margin: 0.9rem 0 1.1rem;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #E6EAF1;
+}
+
+.stock-out { background: #B3261E; }
+.stock-low { background: #D98E04; }
+.stock-healthy { background: #1F7A4D; }
+
+.stock-figures {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+    gap: 1rem;
+}
+
+.stock-figure {
+    color: inherit;
+    text-decoration: none;
+}
+
+.stock-figure:hover .stock-figure-link {
+    text-decoration: underline;
+}
+
+.stock-figure-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #55606F;
+}
+
+.stock-swatch {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+
+.stock-figure strong {
+    display: block;
+    font: 600 2rem/1.3 'Poppins', sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+
+.stock-figure-link {
+    font-size: 0.875rem;
+}
+
+/* Admin: operations */
+.dash-ops {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 1.5rem;
+}
+
+.dash-list {
+    margin: 0.6rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dash-list li {
+    border-top: 1px solid #DDE3EC;
+}
+
+.dash-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.65rem 0;
+    color: inherit;
+    text-decoration: none;
+}
+
+/* Enquiry status and date keep to one line each. */
+a.dash-row > :last-child {
+    flex: none;
+}
+
+a.dash-row:hover strong {
+    color: #1E4FA3;
+}
+
+.dash-row strong {
+    display: block;
+    font-weight: 500;
+}
+
+.dash-row small {
+    color: #55606F;
+    font-size: 0.875rem;
+}
+
+.dash-row > :first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.dash-row > :last-child {
+    text-align: right;
+}
+
+.dash-warning {
+    color: #93370D;
+}
+
+.maintenance-mode-alert {
+    display: flex;
+    gap: 14px;
+    padding: 1rem 1.25rem;
+    border: 1px solid #FEDF89;
+    border-radius: 10px;
+    background: #FFFAEB;
+    color: #93370D;
+}
+
+.maintenance-mode-alert p {
+    margin: 0;
+}
+
+@media (max-width: 1000px) {
+    .dash-ops {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 768px) {
+    .dashboard {
+        padding: 1.25rem 1rem 1.75rem;
+    }
+
+    .dash-search {
+        flex-basis: 100%;
+    }
+
+    .dash-hero {
+        min-height: 112px;
+    }
+
+    .dash-card {
+        padding: 1.1rem 1rem;
+    }
+
+    .stock-figures {
+        grid-template-columns: repeat(3, auto);
+        justify-content: space-between;
+        gap: 0.5rem;
+    }
+
+    .stock-figure-label {
+        gap: 0.35rem;
+        font-size: 0.875rem;
+        white-space: nowrap;
+    }
+
+    .dash-card .btn {
+        min-height: 44px;
+    }
+}

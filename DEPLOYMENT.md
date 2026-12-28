@@ -63,14 +63,14 @@ back to whatever the server has, which on HostyCare prints as empty boxes.
    grant that user all privileges on the database.
 2. Open **phpMyAdmin**, select the new database, and import **every** file in
    `database/schema/` **in numeric order**, from `001_create_catalog.sql` through
-   `020_create_invoicenumberaudit.sql`, using phpMyAdmin's Import tab, or run them
+   `021_create_vendors.sql`, using phpMyAdmin's Import tab, or run them
    via the phpMyAdmin SQL tab one at a time in order.
 
    Import the whole directory — do not stop at any particular file. Order is not
    optional: `003` adds a foreign key to `Users`, `009` adds one to `Employees` and
    alters the table `008` creates, `011` alters the table `001` creates, and `012`
    indexes columns that `001`, `006`, and `007` create; `018` alters the table `013`
-   creates and `019` reads it. The directory currently contains these 20 files
+   creates and `019` reads it. The directory currently contains these 21 files
    (`database/rollback/` is **not** part of an install — never import it):
 
    | File | Creates / changes |
@@ -95,6 +95,12 @@ back to whatever the server has, which on HostyCare prints as empty boxes.
    | `018_alter_invoices_add_invoicenumber.sql` | Adds `Invoices.InvoiceNumber` (UNIQUE, customer-visible number; backfilled = `InvoiceID`) |
    | `019_create_invoicenumbersequence.sql` | `InvoiceNumberSequence` — one-row invoice number sequence, seeded from `MAX(InvoiceNumber) + 1` |
    | `020_create_invoicenumberaudit.sql` | `InvoiceNumberAudit` — Admin changes to the next invoice number (FK → `Users`) |
+   | `021_create_vendors.sql` | `Vendors` — vendor list, with Admin-only bank details (FK → `Users`) |
+
+   **Upgrading an existing site to the vendor list:** back up the database, import
+   `021_create_vendors.sql`, run `pip install -r requirements.txt` (new dependency
+   `openpyxl` — the application does not start without it), deploy the code, then
+   restart. To undo: `database/rollback/021_vendors_rollback.sql` (deletes all vendors).
 
    `018`–`020` use MariaDB syntax (`ADD COLUMN IF NOT EXISTS`, enforced `CHECK`):
    confirm `SELECT VERSION();` reports MariaDB 10.2 or later. Without them, invoices

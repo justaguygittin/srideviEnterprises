@@ -1,853 +1,159 @@
-<!--
+{#
 =========================================================
 Project : Sridevi Enterprises
 File    : dashboard.html
-Purpose : Employee dashboard page.
+Purpose : Employee Portal dashboard for both roles.
+
+          Everyone: quick actions and stock health.
+          Admin only: Recent Enquiries, System Status and the Maintenance
+          Mode control. The route only loads that data for Admins.
 
 Author  : Srikar
 =========================================================
--->
-
-{% extends "layout/base.html" %}
+#}
+{% extends "layout/portal.html" %}
 
 {% block title %}
 Dashboard - Employee Portal - Sridevi Enterprises
 {% endblock %}
 
 {% block page_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/employee_nav.css') }}">
-<style>
-    .dashboard-container {
-        min-height: calc(100vh - 120px);
-        background-color: #f8f9fa;
-        padding: 0;
-    }
-
-    .dashboard-content {
-        padding: 2rem;
-    }
-
-    .dashboard-header {
-        background: linear-gradient(135deg, #1E4FA3 0%, #1565A0 100%);
-        color: white;
-        padding: 2rem 2.25rem;
-        border-radius: 8px;
-        margin-bottom: 2rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1.25rem;
-    }
-
-    .dashboard-header h1 {
-        font-size: 1.5rem;
-        font-weight: 600;
-        margin-bottom: 0.5rem;
-    }
-
-    .dashboard-header p {
-        font-size: 0.9rem;
-        margin: 0 0 0.9rem;
-        opacity: 0.95;
-    }
-
-    .dashboard-header-date {
-        font-size: 0.9rem;
-        font-weight: 500;
-        opacity: 0.95;
-        text-align: right;
-        white-space: nowrap;
-    }
-
-    .role-badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        background: rgba(255, 255, 255, 0.18);
-        border: 1px solid rgba(255, 255, 255, 0.35);
-        padding: 0.35rem 0.85rem;
-        border-radius: 999px;
-        font-size: 0.8rem;
-        font-weight: 600;
-        letter-spacing: 0.02em;
-    }
-
-    .role-badge.role-badge-admin {
-        background: rgba(255, 213, 79, 0.22);
-        border-color: rgba(255, 213, 79, 0.55);
-        color: #FFE9A8;
-    }
-
-    .section-heading {
-        color: #333;
-        font-size: 1.1rem;
-        font-weight: 600;
-        margin-bottom: 1rem;
-    }
-
-    .stats-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        gap: 1.25rem;
-        margin-bottom: 2.5rem;
-    }
-
-    .stat-card {
-        background: white;
-        border-radius: 8px;
-        padding: 1.5rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-        display: flex;
-        align-items: center;
-        gap: 1.25rem;
-    }
-
-    .stat-card-icon {
-        flex-shrink: 0;
-        width: 52px;
-        height: 52px;
-        border-radius: 50%;
-        background: #f0f5ff;
-        color: #1E4FA3;
-        font-size: 1.3rem;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .stat-card-body {
-        min-width: 0;
-    }
-
-    .stat-card-value {
-        color: #1E4FA3;
-        font-size: 2rem;
-        font-weight: 700;
-        line-height: 1.2;
-    }
-
-    .stat-card-value.stat-pending {
-        display: inline-block;
-        color: #999;
-        background: #f0f0f0;
-        font-size: 0.75rem;
-        font-weight: 600;
-        letter-spacing: 0.02em;
-        padding: 0.3rem 0.65rem;
-        border-radius: 999px;
-        margin-top: 0.15rem;
-    }
-
-    .stat-card-label {
-        color: #666;
-        font-size: 0.8rem;
-        margin: 0.3rem 0 0;
-    }
-
-    /* Inventory status emphasis (v1.0 Sprint 2) - same badge colors used by
-       .stock-status-badge on the Inventory Summary page, applied to these
-       three cards' existing icon circle. Card layout is unchanged. */
-    .stat-card-icon--healthy {
-        background: #ECFDF3;
-        color: #067647;
-    }
-
-    .stat-card-icon--low {
-        background: #FFFAEB;
-        color: #B54708;
-    }
-
-    .stat-card-icon--out {
-        background: #FEF3F2;
-        color: #B42318;
-    }
-
-    /* Maintenance Mode notice (Sprint 8 Review) - same amber palette as the
-       customer-facing bypass banner (components/maintenance_banner.css), so
-       the two "you're in a maintenance window" signals read as one system. */
-    .maintenance-mode-alert {
-        display: flex;
-        align-items: flex-start;
-        gap: 14px;
-        background: #FFFAEB;
-        border: 1px solid #FEDF89;
-        border-left: 4px solid #B54708;
-        border-radius: 10px;
-        padding: 16px 20px;
-        margin-bottom: 1.5rem;
-        color: #93370D;
-    }
-
-    .maintenance-mode-alert i {
-        font-size: 1.4rem;
-        margin-top: 2px;
-    }
-
-    .maintenance-mode-alert strong {
-        display: block;
-        margin-bottom: 4px;
-        font-family: 'Poppins', sans-serif;
-    }
-
-    .maintenance-mode-alert p {
-        margin: 0 0 2px;
-        font-size: 0.9rem;
-    }
-
-    .maintenance-mode-alert-reminder {
-        font-weight: 600;
-    }
-
-    .dashboard-cards {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        gap: 1.5rem;
-        margin-bottom: 2rem;
-    }
-
-    .dashboard-card {
-        position: relative;
-        background: white;
-        border-radius: 8px;
-        padding: 2rem 1.5rem;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-        text-align: center;
-        transition: transform 0.2s, box-shadow 0.2s;
-        cursor: pointer;
-        text-decoration: none;
-        color: inherit;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        height: 100%;
-    }
-
-    .dashboard-card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    }
-
-    .dashboard-card-icon {
-        font-size: 2.5rem;
-        color: #1E4FA3;
-        margin-bottom: 1rem;
-        line-height: 1;
-    }
-
-    .dashboard-card h3 {
-        color: #333;
-        font-size: 1.15rem;
-        font-weight: 600;
-        margin-bottom: 0.5rem;
-        min-height: 1.4em;
-    }
-
-    .dashboard-card p {
-        color: #666;
-        font-size: 0.9rem;
-        margin: 0;
-        min-height: 2.6em;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-    }
-
-    .dashboard-card .coming-soon {
-        margin-top: auto;
-        padding-top: 1rem;
-    }
-
-    /* Module not yet built: mute icon/title/description so the card
-       reads as unavailable at a glance, not just its badge. */
-    .dashboard-card.is-pending .dashboard-card-icon {
-        color: #b0b7c3;
-    }
-
-    .dashboard-card.is-pending h3 {
-        color: #888;
-    }
-
-    .dashboard-card.is-pending p {
-        color: #aaa;
-    }
-
-    .dashboard-card.is-disabled {
-        cursor: default;
-    }
-
-    .dashboard-card.is-disabled:hover {
-        transform: none;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    }
-
-    .coming-soon {
-        display: inline-block;
-        background: #f0f0f0;
-        color: #999;
-        padding: 0.4rem 1rem;
-        border-radius: 4px;
-        font-size: 0.8rem;
-        font-weight: 500;
-    }
-
-    .coming-soon-message {
-        background: #e3f2fd;
-        border: 1px solid #90caf9;
-        color: #1565c0;
-        padding: 1.5rem;
-        border-radius: 8px;
-        text-align: center;
-        font-size: 1.1rem;
-        font-weight: 500;
-        margin-bottom: 2rem;
-    }
-
-    .info-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-        gap: 1.5rem;
-        margin-bottom: 2rem;
-    }
-
-    .info-panel {
-        background: white;
-        border-radius: 8px;
-        padding: 1.5rem;
-        min-width: 0;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-    }
-
-    .info-panel h3 {
-        color: #333;
-        font-size: 1rem;
-        font-weight: 600;
-        margin-bottom: 1rem;
-    }
-
-    .empty-state {
-        text-align: center;
-        padding: 1.5rem 1rem;
-        color: #999;
-    }
-
-    .empty-state i {
-        font-size: 1.8rem;
-        margin-bottom: 0.75rem;
-        color: #ccc;
-    }
-
-    .empty-state p {
-        margin: 0;
-        font-size: 0.9rem;
-    }
-
-    .empty-state p.empty-state-subtext {
-        font-size: 0.8rem;
-        color: #bbb;
-        margin-top: 0.25rem;
-    }
-
-    .status-list {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-    }
-
-    .status-item {
-        display: flex;
-        align-items: center;
-        gap: 0.6rem;
-        padding: 0.6rem 0;
-        font-size: 0.9rem;
-        color: #444;
-        border-bottom: 1px solid #f0f0f0;
-    }
-
-    .status-item:last-child {
-        border-bottom: none;
-    }
-
-    .status-item i {
-        color: #2e7d32;
-    }
-
-    /* Website Status card (Sprint 10) - reuses the Inventory Overview's
-       existing healthy/low/out palette (#067647 green, #B54708 amber,
-       #B42318 red) instead of inventing new colors. */
-    .status-item i.status-icon-warn {
-        color: #B54708;
-    }
-
-    .status-item i.status-icon-bad {
-        color: #B42318;
-    }
-
-    .status-item-meta {
-        display: block;
-        font-size: 0.78rem;
-        color: #999;
-        margin-top: 0.15rem;
-    }
-
-    .maintenance-controls {
-        margin-top: 1.25rem;
-        padding-top: 1.1rem;
-        border-top: 1px solid #f0f0f0;
-    }
-
-    .maintenance-toggle-form {
-        display: inline-block;
-    }
-
-    .maintenance-toggle-note {
-        margin: 0 0 0.75rem;
-        font-size: 0.8rem;
-        color: #999;
-    }
-
-    /* Recent Enquiries (v1.0 Sprint 2) - reuses enquiries.html's .status-badge
-       colors and the status_class template filter (routes/employee.py). */
-    .status-badge {
-        display: inline-block;
-        padding: 0.3rem 0.75rem;
-        border-radius: 999px;
-        font-size: 0.72rem;
-        font-weight: 600;
-        letter-spacing: 0.02em;
-        white-space: nowrap;
-    }
-
-    .status-badge.status-pending {
-        background: #fff3cd;
-        color: #97710b;
-    }
-
-    .status-badge.status-in-progress {
-        background: #cfe2ff;
-        color: #0854a0;
-    }
-
-    .status-badge.status-resolved {
-        background: #d4edda;
-        color: #1e7e34;
-    }
-
-    .status-badge.status-closed {
-        background: #e2e3e5;
-        color: #41464b;
-    }
-
-    .status-badge.status-other {
-        background: #f1f1f1;
-        color: #777;
-    }
-
-    .recent-enquiry-list {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-    }
-
-    .recent-enquiry-item {
-        border-bottom: 1px solid #f0f0f0;
-    }
-
-    .recent-enquiry-item:last-child {
-        border-bottom: none;
-    }
-
-    .recent-enquiry-link {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem;
-        padding: 0.6rem 0;
-        text-decoration: none;
-        color: inherit;
-    }
-
-    .recent-enquiry-link:hover .recent-enquiry-name {
-        color: #1E4FA3;
-    }
-
-    .recent-enquiry-main {
-        min-width: 0;
-    }
-
-    .recent-enquiry-name {
-        display: block;
-        font-size: 0.9rem;
-        font-weight: 600;
-        color: #333;
-        transition: color 0.2s;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .recent-enquiry-product {
-        display: block;
-        font-size: 0.8rem;
-        color: #888;
-        margin-top: 0.15rem;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .recent-enquiry-meta {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 0.3rem;
-        flex-shrink: 0;
-    }
-
-    .recent-enquiry-date {
-        font-size: 0.75rem;
-        color: #999;
-    }
-
-    .view-all-link {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        margin-top: 1rem;
-        color: #1E4FA3;
-        font-size: 0.85rem;
-        font-weight: 600;
-        text-decoration: none;
-    }
-
-    .view-all-link:hover {
-        text-decoration: underline;
-    }
-
-    @media (max-width: 768px) {
-        .dashboard-header {
-            padding: 1.25rem;
-            flex-direction: column;
-            align-items: flex-start;
-        }
-
-        .dashboard-header h1 {
-            font-size: 1.2rem;
-        }
-
-        .dashboard-header-date {
-            text-align: left;
-        }
-
-        .dashboard-content {
-            padding: 1rem;
-        }
-
-        .stats-grid,
-        .dashboard-cards,
-        .info-grid {
-            grid-template-columns: 1fr;
-            gap: 1rem;
-        }
-    }
-</style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
 {% endblock %}
+
+{% macro tile(url, icon, label, note) %}
+<a href="{{ url }}" class="dash-tile">
+    <i class="fas {{ icon }}" aria-hidden="true"></i>
+    <span><strong>{{ label }}</strong><span>{{ note }}</span></span>
+</a>
+{% endmacro %}
+
+{% macro stock_figure(url, css, label, value, link) %}
+<a href="{{ url }}" class="stock-figure">
+    <span class="stock-figure-label"><span class="stock-swatch {{ css }}"></span>{{ label }}</span>
+    <strong>{{ '{:,}'.format(value) }}</strong>
+    <span class="stock-figure-link">{{ link }}</span>
+</a>
+{% endmacro %}
 
 {% block content %}
-<div class="dashboard-container">
-    {% include 'components/employee_nav.html' %}
+<div class="dashboard">
+    <header class="dash-header">
+        <div>
+            <h1>{{ greeting }}, {{ username }}</h1>
+            <p class="dash-date">{{ current_date }}</p>
+        </div>
+        <form method="GET" action="{{ url_for('employee.products') }}" class="dash-search" role="search">
+            <input type="search" name="search" placeholder="Search products" aria-label="Search products">
+            <button type="submit" aria-label="Search"><i class="fas fa-search" aria-hidden="true"></i></button>
+        </form>
+    </header>
 
-    <!-- Dashboard Content -->
-    <div class="dashboard-content">
-        <div class="container">
-            {% if coming_soon_message %}
-            <!-- Coming Soon Message -->
-            <div class="coming-soon-message">
-                <i class="fas fa-info-circle"></i> {{ coming_soon_message }}
-            </div>
-            {% else %}
-            <!-- Welcome Card -->
-            <div class="dashboard-header">
-                <div>
-                    <h1>{{ greeting }}, {{ username }}!</h1>
-                    <p>Employee Portal</p>
-                    <div class="role-badge {% if role == 'Admin' %}role-badge-admin{% endif %}">
-                        <i class="fas fa-id-card"></i> {{ designation or role }}
-                    </div>
-                </div>
-                <div class="dashboard-header-date">
-                    <i class="far fa-calendar"></i> {{ current_date }}
-                </div>
-            </div>
-
-            {% if maintenance_mode_enabled %}
-            <!-- Maintenance Mode Notice (Sprint 8 Review) -->
-            <div class="maintenance-mode-alert" role="status">
-                <i class="fas fa-screwdriver-wrench" aria-hidden="true"></i>
-                <div>
-                    <strong>Maintenance Mode Enabled</strong>
-                    <p>Customers currently receive HTTP 503.</p>
-                    <p>The Employee Portal remains available.</p>
-                    <p class="maintenance-mode-alert-reminder">Remember to disable maintenance after deployment.</p>
-                </div>
-            </div>
-            {% endif %}
-
-            <!-- Statistics -->
-            <h2 class="section-heading">Overview</h2>
-            <div class="stats-grid">
-                <div class="stat-card">
-                    <div class="stat-card-icon"><i class="fas fa-box"></i></div>
-                    <div class="stat-card-body">
-                        <div class="stat-card-value">{{ product_count }}</div>
-                        <p class="stat-card-label">Products in Catalog</p>
-                    </div>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-card-icon"><i class="fas fa-users"></i></div>
-                    <div class="stat-card-body">
-                        <div class="stat-card-value">{{ customer_count }}</div>
-                        <p class="stat-card-label">Customers</p>
-                    </div>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-card-icon"><i class="fas fa-envelope"></i></div>
-                    <div class="stat-card-body">
-                        <div class="stat-card-value">{{ enquiry_count }}</div>
-                        <p class="stat-card-label">Enquiries</p>
-                    </div>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-card-icon"><i class="fas fa-receipt"></i></div>
-                    <div class="stat-card-body">
-                        <div class="stat-card-value">{{ invoice_count }}</div>
-                        <p class="stat-card-label">Invoices Generated</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Inventory Overview (v1.0 Sprint 1) -->
-            <h2 class="section-heading">Inventory Overview</h2>
-            <div class="stats-grid">
-                <div class="stat-card">
-                    <div class="stat-card-icon"><i class="fas fa-box"></i></div>
-                    <div class="stat-card-body">
-                        <div class="stat-card-value">{{ inventory_summary.total_products }}</div>
-                        <p class="stat-card-label">Total Products</p>
-                    </div>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-card-icon"><i class="fas fa-cubes"></i></div>
-                    <div class="stat-card-body">
-                        <div class="stat-card-value">{{ inventory_summary.total_stock_units }}</div>
-                        <p class="stat-card-label">Total Stock Units</p>
-                    </div>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-card-icon stat-card-icon--healthy"><i class="fas fa-check-circle"></i></div>
-                    <div class="stat-card-body">
-                        <div class="stat-card-value">{{ inventory_summary.healthy_count }}</div>
-                        <p class="stat-card-label">Healthy Products</p>
-                    </div>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-card-icon stat-card-icon--low"><i class="fas fa-exclamation-triangle"></i></div>
-                    <div class="stat-card-body">
-                        <div class="stat-card-value">{{ inventory_summary.low_stock_count }}</div>
-                        <p class="stat-card-label">Low Stock Products</p>
-                    </div>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-card-icon stat-card-icon--out"><i class="fas fa-times-circle"></i></div>
-                    <div class="stat-card-body">
-                        <div class="stat-card-value">{{ inventory_summary.out_of_stock_count }}</div>
-                        <p class="stat-card-label">Out of Stock Products</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Quick Actions -->
-            <h2 class="section-heading">Quick Actions</h2>
-            <div class="dashboard-cards">
-                <a href="{{ url_for('employee.products') }}" class="dashboard-card">
-                    <div class="dashboard-card-icon">
-                        <i class="fas fa-box"></i>
-                    </div>
-                    <h3>View Products</h3>
-                    <p>Browse the product catalog.</p>
-                </a>
-
-                <a href="{{ url_for('employee.add_product') }}" class="dashboard-card">
-                    <div class="dashboard-card-icon">
-                        <i class="fas fa-plus-circle"></i>
-                    </div>
-                    <h3>Add Product</h3>
-                    <p>Create a new catalog listing.</p>
-                </a>
-
-                <a href="{{ url_for('employee.departments') }}" class="dashboard-card">
-                    <div class="dashboard-card-icon">
-                        <i class="fas fa-building"></i>
-                    </div>
-                    <h3>Departments</h3>
-                    <p>Manage department images for the website.</p>
-                </a>
-
-                <a href="{{ url_for('employee.inventory') }}" class="dashboard-card">
-                    <div class="dashboard-card-icon">
-                        <i class="fas fa-warehouse"></i>
-                    </div>
-                    <h3>Inventory Summary</h3>
-                    <p>Review stock levels across departments.</p>
-                </a>
-
-                <a href="{{ url_for('employee.enquiries') }}" class="dashboard-card">
-                    <div class="dashboard-card-icon">
-                        <i class="fas fa-envelope-open-text"></i>
-                    </div>
-                    <h3>View Enquiries</h3>
-                    <p>Browse customer enquiries.</p>
-                </a>
-
-                <a href="{{ url_for('employee.customers') }}" class="dashboard-card">
-                    <div class="dashboard-card-icon">
-                        <i class="fas fa-users"></i>
-                    </div>
-                    <h3>Customers</h3>
-                    <p>Browse customer records.</p>
-                </a>
-
-                <a href="{{ url_for('receipts.history') }}" class="dashboard-card">
-                    <div class="dashboard-card-icon">
-                        <i class="fas fa-receipt"></i>
-                    </div>
-                    <h3>Invoice Generator</h3>
-                    <p>Generate customer invoices.</p>
-                </a>
-            </div>
-
-            <!-- Operations Info -->
-            <h2 class="section-heading">Operations</h2>
-            <div class="info-grid">
-                <div class="info-panel">
-                    <h3><i class="fas fa-envelope"></i> Recent Enquiries</h3>
-                    {% if recent_enquiries %}
-                    <ul class="recent-enquiry-list">
-                        {% for enquiry in recent_enquiries %}
-                        <li class="recent-enquiry-item">
-                            <a href="{{ url_for('employee.enquiries', search=enquiry.CustomerName) }}" class="recent-enquiry-link">
-                                <div class="recent-enquiry-main">
-                                    <span class="recent-enquiry-name">{{ enquiry.CustomerName }}</span>
-                                    <span class="recent-enquiry-product">
-                                        {% if enquiry.ProductID and enquiry.ProductName %}
-                                        {{ enquiry.ProductName }}
-                                        {% else %}
-                                        General Enquiry
-                                        {% endif %}
-                                    </span>
-                                </div>
-                                <div class="recent-enquiry-meta">
-                                    <span class="status-badge {{ enquiry.Status|status_class }}">{{ enquiry.Status or "Unknown" }}</span>
-                                    <span class="recent-enquiry-date">{{ enquiry.EnquiryDate.strftime("%d %b %Y") }}</span>
-                                </div>
-                            </a>
-                        </li>
-                        {% endfor %}
-                    </ul>
-                    <a href="{{ url_for('employee.enquiries') }}" class="view-all-link">
-                        View All Enquiries <i class="fas fa-arrow-right"></i>
-                    </a>
-                    {% else %}
-                    <div class="empty-state">
-                        <i class="far fa-envelope-open"></i>
-                        <p>No enquiries available yet.</p>
-                        <p class="empty-state-subtext">Customer enquiries will appear here.</p>
-                    </div>
-                    {% endif %}
-                </div>
-
-                <div class="info-panel">
-                    <h3><i class="fas fa-server"></i> System Status</h3>
-                    <ul class="status-list">
-                        <li class="status-item">
-                            {% if maintenance_mode_enabled %}
-                            <i class="fas fa-triangle-exclamation status-icon-warn"></i>
-                            Website Status: Maintenance
-                            {% else %}
-                            <i class="fas fa-check-circle"></i>
-                            Website Status: Online
-                            {% endif %}
-                        </li>
-                        <li class="status-item">
-                            <i class="fas fa-check-circle {% if not db_connected %}status-icon-bad{% endif %}"></i>
-                            {{ "Database Connected" if db_connected else "Database Unavailable" }}
-                        </li>
-                        <li class="status-item">
-                            <i class="fas fa-check-circle {% if not health_ok %}status-icon-bad{% endif %}"></i>
-                            Health Endpoint: {{ "Healthy" if health_ok else "Unavailable" }}
-                        </li>
-                        <li class="status-item">
-                            {% if maintenance_mode_enabled %}
-                            <i class="fas fa-triangle-exclamation status-icon-warn"></i>
-                            <span>
-                                Maintenance Mode: Enabled
-                                {% if maintenance_last_changed %}
-                                <span class="status-item-meta">Since {{ maintenance_last_changed }}{% if maintenance_changed_by %} by {{ maintenance_changed_by }}{% endif %}</span>
-                                {% endif %}
-                            </span>
-                            {% else %}
-                            <i class="fas fa-check-circle"></i>
-                            <span>
-                                Maintenance Mode: Disabled
-                                {% if maintenance_last_changed %}
-                                <span class="status-item-meta">Since {{ maintenance_last_changed }}{% if maintenance_changed_by %} by {{ maintenance_changed_by }}{% endif %}</span>
-                                {% endif %}
-                            </span>
-                            {% endif %}
-                        </li>
-                        <li class="status-item">
-                            <i class="fas fa-code-branch"></i>
-                            Version: {{ app_version }}
-                        </li>
-                    </ul>
-
-                    {% if role == 'Admin' %}
-                    <div class="maintenance-controls">
-                        {% if maintenance_mode_enabled %}
-                        <p class="maintenance-toggle-note">Customers are currently receiving HTTP 503.</p>
-                        <form method="POST" action="{{ url_for('employee.update_maintenance') }}" class="maintenance-toggle-form"
-                            onsubmit="return confirm('Disable Maintenance Mode? Customers will immediately regain access to the site.');">
-                            <input type="hidden" name="state" value="disable">
-                            <button type="submit" class="btn btn-outline-danger btn-sm">
-                                <i class="fas fa-toggle-off"></i> Disable Maintenance
-                            </button>
-                        </form>
-                        {% else %}
-                        <p class="maintenance-toggle-note">Enabling Maintenance Mode immediately shows HTTP 503 to public visitors.</p>
-                        <form method="POST" action="{{ url_for('employee.update_maintenance') }}" class="maintenance-toggle-form"
-                            onsubmit="return confirm('Enable Maintenance Mode? Customers will immediately receive HTTP 503 until this is disabled.');">
-                            <input type="hidden" name="state" value="enable">
-                            <button type="submit" class="btn btn-warning btn-sm">
-                                <i class="fas fa-toggle-on"></i> Enable Maintenance
-                            </button>
-                        </form>
-                        {% endif %}
-                    </div>
-                    {% endif %}
-                </div>
-            </div>
-            {% endif %}
+    {% if maintenance_mode_enabled %}
+    <div class="maintenance-mode-alert" role="status">
+        <i class="fas fa-screwdriver-wrench mt-1" aria-hidden="true"></i>
+        <div>
+            <strong>Maintenance Mode is on</strong>
+            <p>Customers cannot open the website right now. This portal still works.</p>
         </div>
     </div>
+    {% endif %}
+
+    <section class="dash-actions" aria-label="Quick actions">
+        <a href="{{ url_for('receipts.new_invoice') }}" class="dash-hero">
+            <i class="fas fa-receipt" aria-hidden="true"></i>
+            <span><strong>New invoice</strong>Bill a customer</span>
+        </a>
+        <div class="dash-tiles">
+            {{ tile(url_for('employee.inventory_transaction', type='stock_in'), 'fa-arrow-down', 'Stock in', 'Goods arrived') }}
+            {{ tile(url_for('employee.inventory_transaction', type='stock_out'), 'fa-arrow-up', 'Stock out', 'Goods left the shop') }}
+            {{ tile(url_for('employee.add_product'), 'fa-plus', 'Add product', 'New catalogue item') }}
+            {% if role == 'Admin' %}
+            {{ tile(url_for('admin.add_employee'), 'fa-user-plus', 'Add employee', 'New portal login') }}
+            {% else %}
+            {{ tile(url_for('employee.enquiries'), 'fa-envelope', 'Enquiries', 'Messages from customers') }}
+            {% endif %}
+        </div>
+    </section>
+
+    {% set stock = inventory_summary %}
+    {% set out = stock.out_of_stock_count or 0 %}
+    {% set low = stock.low_stock_count or 0 %}
+    {% set healthy = stock.healthy_count or 0 %}
+    <section class="dash-card">
+        <div class="dash-card-head">
+            <h2>Stock health</h2>
+            <span class="dash-muted">{{ '{:,}'.format(stock.total_products or 0) }} products{% if role == 'Admin' %}, {{ '{:,}'.format((stock.total_stock_units or 0)|int) }} units{% endif %}</span>
+        </div>
+        <div class="stock-bar" role="img" aria-label="{{ out }} out of stock, {{ low }} low stock, {{ healthy }} healthy">
+            {% if out %}<span class="stock-out" style="flex: {{ out }}"></span>{% endif %}
+            {% if low %}<span class="stock-low" style="flex: {{ low }}"></span>{% endif %}
+            {% if healthy %}<span class="stock-healthy" style="flex: {{ healthy }}"></span>{% endif %}
+        </div>
+        <div class="stock-figures">
+            {{ stock_figure(url_for('employee.inventory', _anchor='out-of-stock'), 'stock-out', 'Out of stock', out, 'See list') }}
+            {{ stock_figure(url_for('employee.inventory', _anchor='low-stock'), 'stock-low', 'Low stock', low, 'See list') }}
+            {{ stock_figure(url_for('employee.inventory'), 'stock-healthy', 'Healthy', healthy, 'See inventory') }}
+        </div>
+    </section>
+
+    {% if role == 'Admin' %}
+    <div class="dash-ops">
+        <section class="dash-card">
+            <div class="dash-card-head">
+                <h2>Recent enquiries</h2>
+                {% if recent_enquiries %}<a href="{{ url_for('employee.enquiries') }}">View all</a>{% endif %}
+            </div>
+            {% if recent_enquiries %}
+            <ul class="dash-list">
+                {% for enquiry in recent_enquiries %}
+                <li>
+                    <a href="{{ url_for('employee.enquiries', search=enquiry.CustomerName) }}" class="dash-row">
+                        <span>
+                            <strong>{{ enquiry.CustomerName }}</strong>
+                            <small>{{ enquiry.ProductName if enquiry.ProductID and enquiry.ProductName else 'General enquiry' }}</small>
+                        </span>
+                        <span>
+                            {{ enquiry.Status or 'Unknown' }}<br>
+                            <small>{{ enquiry.EnquiryDate.strftime("%d %b %Y") }}</small>
+                        </span>
+                    </a>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="dash-muted mt-2">No enquiries yet. Customer enquiries will appear here.</p>
+            {% endif %}
+        </section>
+
+        <section class="dash-card">
+            <h2>System status</h2>
+            <ul class="dash-list">
+                <li class="dash-row"><span>Website</span>
+                    {% if maintenance_mode_enabled %}<strong class="dash-warning">Under maintenance</strong>{% else %}<strong>Online</strong>{% endif %}
+                </li>
+                {# Rendering this page already required a successful database query. #}
+                <li class="dash-row"><span>Database</span><strong>Connected</strong></li>
+                <li class="dash-row"><span>Maintenance mode</span>
+                    <span>
+                        <strong{% if maintenance_mode_enabled %} class="dash-warning"{% endif %}>{{ 'On' if maintenance_mode_enabled else 'Off' }}</strong>
+                        {% if maintenance_last_changed %}<small>Since {{ maintenance_last_changed }}{% if maintenance_changed_by %} by {{ maintenance_changed_by }}{% endif %}</small>{% endif %}
+                    </span>
+                </li>
+                <li class="dash-row"><span>Version</span><strong>{{ app_version }}</strong></li>
+            </ul>
+            {% if maintenance_mode_enabled %}
+            {% set action, label, style, question = 'disable', 'Turn off maintenance mode', 'btn-outline-danger', 'Turn off Maintenance Mode? Customers will immediately regain access to the website.' %}
+            {% else %}
+            {% set action, label, style, question = 'enable', 'Turn on maintenance mode', 'btn-outline-secondary', 'Turn on Maintenance Mode? Customers will not be able to open the website until it is turned off.' %}
+            {% endif %}
+            <form method="POST" action="{{ url_for('employee.update_maintenance') }}" class="mt-2" onsubmit="return confirm('{{ question }}');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="state" value="{{ action }}">
+                <button type="submit" class="btn {{ style }}">{{ label }}</button>
+            </form>
+        </section>
+    </div>
+    {% endif %}
 </div>
 {% endblock %}
-

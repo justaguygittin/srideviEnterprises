@@ -2,228 +2,260 @@
 =========================================================
 Project : Sridevi Enterprises
 File    : employee_nav.css
-Purpose : Shared employee portal navigation bar.
+Purpose : Portal shell - sidebar (desktop) and bottom bar (phone,
+          <=768px, the same breakpoint every portal page uses).
+          Loaded by layout/portal.html only.
 
-           Desktop (above the existing max-width: 768px breakpoint used
-           throughout the Employee Portal): unchanged horizontal bar,
-           always visible. Mobile (<=768px, same breakpoint as every
-           other employee page): collapses to a compact bar with a
-           hamburger toggle; the link list becomes a Bootstrap Collapse
-           panel (the same data-bs-toggle="collapse" mechanism already
-           used by the customer navbar's own toggle and by the
-           Inventory Summary page's Category Summary toggle - see
-           employee_nav.html). No custom JavaScript: height animation,
-           aria-expanded, and keyboard operability all come from
-           Bootstrap's own Collapse component (already loaded
-           globally). The icon rotation below reuses the exact
-           aria-expanded CSS selector pattern already established by
-           .category-summary-toggle in inventory.html.
+          The shell is position: fixed and the page is offset with body
+          padding, so page templates need no layout markup of their own.
 
 Author  : Srikar
 =========================================================
 */
 
-.employee-nav {
-    background: white;
-    border-bottom: 2px solid #1E4FA3;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
-    position: sticky;
-    top: 0;
+.portal-body {
+    --portal-navy: #142F5F;
+    --portal-active: #2F62BD;
+    --portal-sidebar-width: 248px;
+    padding-left: var(--portal-sidebar-width);
+    background: #f8f9fa;
+}
+
+.portal-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
     z-index: 100;
-}
-
-/* Compact mobile bar (current section + hamburger). Hidden on desktop. */
-.employee-nav-bar {
-    display: none;
-}
-
-.employee-nav-toggle {
-    display: none;
-}
-
-.employee-nav-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    gap: 0;
-}
-
-/* Bootstrap's own .collapse:not(.show){display:none} rule (needed for the
-   mobile toggle further down) has higher specificity than a plain class
-   selector and would hide the nav on desktop too, where it must always
-   stay visible regardless of collapse state. #employeeNavMenu is the
-   same element's existing id - an id selector outranks any number of
-   classes, so this wins without !important and without introducing a
-   new breakpoint: the existing max-width: 768px query below reinstates
-   the real closed state on mobile using the same id. */
-#employeeNavMenu {
+    width: var(--portal-sidebar-width);
     display: flex;
-    /* Medium widths (769px up to ~1050px for the full Admin menu): wrap
-       onto a second row instead of overflowing the page sideways. */
-    flex-wrap: wrap;
+    flex-direction: column;
+    padding: 1rem 0.75rem 0.75rem;
+    background: var(--portal-navy);
 }
 
-.employee-nav-item {
-    /* Content-sized (not equal-width) so longer labels like "Departments"
-       never wrap under their icon now that the Admin menu has ten items. */
-    flex: 1 1 auto;
+.portal-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0 0.25rem 0.9rem;
+    color: #fff;
+    font: 600 1rem/1.25 'Poppins', sans-serif;
+    text-decoration: none;
+}
+
+.portal-brand-logo {
+    flex: none;
+    width: 62px;
+    height: 46px;
+    overflow: hidden;
+    background: #fff;
+    border-radius: 8px;
+}
+
+/* logo.png is a square with wide margins; show only the SE mark. */
+.portal-brand-logo img {
+    display: block;
+    width: 72px;
+    margin: -10px 0 0 -4px;
+}
+
+/* Only the page links scroll on short screens; Log out stays in reach. */
+.portal-sidebar-nav {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #5A76A8 transparent;
+}
+
+.portal-sidebar-account {
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid #3B5689;
+}
+
+.portal-group-label {
+    padding: 0.75rem 0.75rem 0.25rem;
+    color: #B4C5E2;
+    font-size: 0.875rem;
+}
+
+.portal-link {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border-radius: 8px;
+    color: #EDF2FB;
+    text-decoration: none;
+}
+
+.portal-link i {
+    width: 20px;
     text-align: center;
 }
 
-.employee-nav-link {
-    display: block;
-    /* Horizontal padding kept tight: items are flex: 1, so extra width is
-       shared out anyway, and with the Password/Employees links added the
-       full Admin menu must still fit at 1024px without overflowing. */
-    padding: 1rem 0.5rem;
-    white-space: nowrap;
-    color: #333;
-    text-decoration: none;
-    font-weight: 500;
-    font-size: 0.95rem;
-    transition: background-color 0.2s, color 0.2s;
-    border-bottom: 3px solid transparent;
+.portal-link-count {
+    margin-left: auto;
+    color: #B4C5E2;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
 }
 
-.employee-nav-link:hover {
-    background-color: #f0f5ff;
-    color: #1E4FA3;
+.portal-sidebar .portal-link:hover {
+    background: #24488A;
+    color: #fff;
 }
 
-.employee-nav-link.active {
-    background-color: #f0f5ff;
-    color: #1E4FA3;
-    border-bottom-color: #1E4FA3;
+.portal-sidebar .portal-link.active {
+    background: var(--portal-active);
+    color: #fff;
+    font-weight: 600;
 }
 
-.employee-nav-link.logout {
-    background-color: #fee;
-    color: #c33;
+.portal-sidebar .portal-link.active .portal-link-count {
+    color: #fff;
 }
 
-.employee-nav-link.logout:hover {
-    background-color: #fdd;
-    color: #a00;
+.portal-sidebar a:focus-visible,
+.portal-tab:focus-visible {
+    outline: 3px solid #9DBDF5;
+    outline-offset: -3px;
+}
+
+/* Laptop-height screens: tighter rows so the whole menu fits. */
+@media (min-width: 769px) and (max-height: 900px) {
+    .portal-link {
+        min-height: 36px;
+    }
+
+    .portal-group-label {
+        padding-top: 0.5rem;
+        padding-bottom: 0.1rem;
+    }
+}
+
+@media (min-width: 769px) and (max-height: 700px) {
+    .portal-link {
+        min-height: 32px;
+    }
+}
+
+.portal-topbar,
+.portal-bottom {
+    display: none;
 }
 
 @media (max-width: 768px) {
-    .employee-nav .container {
-        padding-left: 1rem;
-        padding-right: 1rem;
+    .portal-body {
+        padding-left: 0;
+        padding-bottom: calc(70px + env(safe-area-inset-bottom));
     }
 
-    /* Compact bar: current section label + hamburger toggle */
-    .employee-nav-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 0.5rem 0;
-    }
-
-    .employee-nav-current {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        color: #1E4FA3;
-        font-weight: 600;
-        font-size: 0.95rem;
-    }
-
-    .employee-nav-toggle {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 44px;
-        height: 44px;
-        flex-shrink: 0;
-        border: 1px solid #ddd;
-        border-radius: 6px;
-        background: white;
-        color: #1E4FA3;
-        font-size: 1.05rem;
-        cursor: pointer;
-        transition: background-color 0.2s, border-color 0.2s;
-    }
-
-    .employee-nav-toggle:hover {
-        background: #f0f5ff;
-        border-color: #1E4FA3;
-    }
-
-    .employee-nav-toggle:focus-visible {
-        outline: 3px solid #1E4FA3;
-        outline-offset: 2px;
-    }
-
-    /* Same rotate-on-aria-expanded technique as
-       .category-summary-toggle[aria-expanded="true"] in inventory.html -
-       Bootstrap's Collapse plugin manages aria-expanded on this button
-       automatically, so no click handler is needed for the icon either. */
-    .employee-nav-toggle i {
-        transition: transform 0.2s;
-    }
-
-    .employee-nav-toggle[aria-expanded="true"] i {
-        transform: rotate(90deg);
-    }
-
-    /* Bootstrap's .collapse/.collapsing/.show classes drive the show/hide
-       and the height transition; these rules only add the column layout,
-       a 75vh cap with internal scrolling, and spacing - normal in-flow
-       positioning, same as every other collapse panel in this codebase
-       (no position:absolute/fixed, no z-index, no overlay/backdrop). */
-    .employee-nav-list {
-        flex-direction: column;
-        gap: 0;
-        max-height: 75vh;
-        overflow-y: auto;
-        -webkit-overflow-scrolling: touch;
-        border-top: 1px solid #eee;
-    }
-
-    /* Restores the real closed state on mobile only. #employeeNavMenu's
-       unconditional display:flex above (needed to outrank Bootstrap on
-       desktop) would otherwise also keep the panel visible while
-       collapsed here; this matches the same .collapse:not(.show) gating
-       Bootstrap itself uses, so the .collapsing transition (which never
-       carries both .collapse and .show at once) is unaffected. */
-    #employeeNavMenu.collapse:not(.show) {
+    .portal-sidebar {
         display: none;
     }
 
-    .employee-nav-item {
-        flex: none;
-        text-align: left;
-        border-bottom: 1px solid #f0f0f0;
-    }
-
-    .employee-nav-item:last-child {
-        border-bottom: none;
-    }
-
-    .employee-nav-item-logout {
-        border-top: 1px solid #f0f0f0;
-    }
-
-    .employee-nav-link {
+    .portal-topbar {
         display: flex;
         align-items: center;
-        gap: 0.65rem;
-        min-height: 44px;
-        padding: 0.7rem 1.1rem;
-        font-size: 0.92rem;
-        border-bottom: none;
+        gap: 0.6rem;
+        height: 56px;
+        padding: 0 1rem;
+        overflow: hidden;
+        background: #fff;
+        border-bottom: 1px solid #DDE3EC;
+        color: #1B2433;
+        font: 600 1rem/1.25 'Poppins', sans-serif;
     }
 
-    .employee-nav-link i {
-        width: 18px;
-        text-align: center;
-        flex-shrink: 0;
+    .portal-topbar img {
+        width: 60px;
+        margin-top: 10px;
     }
 
-    .employee-nav-link.active {
-        border-bottom: none;
-        border-left: 3px solid #1E4FA3;
-        padding-left: calc(1.1rem - 3px);
+    .portal-bottom {
+        display: block;
+        position: fixed;
+        inset: auto 0 0 0;
+        z-index: 1020;
+        background: var(--portal-navy);
+        padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .portal-sheet-body {
+        max-height: 65vh;
+        overflow-y: auto;
+        padding: 0.9rem 0.5rem;
+        background: #fff;
+        border-top: 1px solid #DDE3EC;
+        box-shadow: 0 -6px 18px rgba(20, 47, 95, 0.18);
+    }
+
+    .portal-sheet-title {
+        padding: 0 0.75rem 0.4rem;
+        color: #1B2433;
+        font: 600 1.1rem/1.4 'Poppins', sans-serif;
+    }
+
+    .portal-sheet .portal-link {
+        min-height: 48px;
+        color: #1B2433;
+        font-weight: 500;
+    }
+
+    .portal-sheet .portal-link.active {
+        background: #E8EFFB;
+        color: #1E4FA3;
+    }
+
+    .portal-sheet .portal-link-count {
+        color: #55606F;
+    }
+
+    .portal-tabs {
+        display: flex;
+        gap: 2px;
+        padding: 6px;
+    }
+
+    .portal-tab {
+        flex: 1;
+        min-width: 0;
+        min-height: 58px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        border: 0;
+        border-radius: 10px;
+        background: transparent;
+        color: #fff;
+        font-size: 0.875rem;
+        font-weight: 500;
+        text-decoration: none;
+    }
+
+    .portal-tab i {
+        font-size: 1.2rem;
+    }
+
+    .portal-tab.active,
+    .portal-tab[aria-expanded="true"] {
+        background: var(--portal-active);
+        color: #fff;
+    }
+}
+
+@media print {
+    .portal-body {
+        padding: 0;
+    }
+
+    .portal-sidebar,
+    .portal-topbar,
+    .portal-bottom {
+        display: none !important;
     }
 }

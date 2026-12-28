@@ -16,7 +16,7 @@ from flask import Blueprint, abort, flash, render_template, request, session, re
 from config import Config
 from services import email_service, password_service
 from services.auth_service import authenticate_employee, get_employee_id_for_user, login_throttle_subject
-from services.csrf_service import csrf_protect
+from services.csrf_service import csrf_protect, validate_csrf
 from services.department_service import (
     get_department_for_edit,
     get_departments_for_management,
@@ -24,7 +24,6 @@ from services.department_service import (
 )
 from services.enquiry_service import get_customer_count, get_customers, get_enquiries, get_enquiry_count
 from services.image_service import validate_image_file, validate_image_files
-from services.invoice_service import get_invoice_count
 from services.maintenance_service import get_maintenance_config, set_maintenance_enabled
 from services.product_service import (
     apply_stock_transaction,
@@ -309,7 +308,11 @@ def reset_password():
 
 @employee_bp.route("/employee/dashboard", methods=["GET"])
 def dashboard():
-    """Display employee dashboard."""
+    """
+    Display the dashboard. Both roles get quick actions and stock health;
+    Recent Enquiries, System Status and the Maintenance control are Admin
+    only, so their data is neither loaded nor sent for Employees.
+    """
 
     if not session.get("UserID"):
         return redirect(url_for("employee.login"))
@@ -319,7 +322,7 @@ def dashboard():
 
     username = session.get("Username")
     role = session.get("Role")
-    designation = session.get("Designation")
+    is_admin = role == "Admin"
 
     now = datetime.now()
     if now.hour < 12:
@@ -329,22 +332,9 @@ def dashboard():
     else:
         greeting = "Good evening"
 
-    product_count = get_product_count({})
-    enquiry_count = get_enquiry_count({})
-    customer_count = get_customer_count({})
-    invoice_count = get_invoice_count({})
-    inventory_summary = get_inventory_summary()
     # Reuses the same get_enquiries() the Enquiries page and its search use -
     # no new query, just the existing newest-first list capped to 5 rows.
-    recent_enquiries = get_enquiries({}, 1, RECENT_ENQUIRIES_LIMIT)
-
-    # Reaching this line means the Catalog query above already succeeded,
-    # so both of these are simply true at render time - no extra queries needed.
-    # health_ok mirrors GET /health's own liveness semantics (reaching the
-    # line proves the WSGI process/DB path is up) - it deliberately is not
-    # a second, different check from db_connected.
-    db_connected = True
-    health_ok = True
+    recent_enquiries = get_enquiries({}, 1, RECENT_ENQUIRIES_LIMIT) if is_admin else []
 
     # Sprint 10 (Administration Tools): one read gets enabled state plus the
     # last_changed/changed_by metadata set_maintenance_enabled() records -
@@ -371,18 +361,11 @@ def dashboard():
         "employee/dashboard.html",
         username=username,
         role=role,
-        designation=designation,
         current_page="dashboard",
         greeting=greeting,
         current_date=now.strftime("%A, %B %d, %Y"),
-        product_count=product_count,
-        enquiry_count=enquiry_count,
-        customer_count=customer_count,
-        invoice_count=invoice_count,
-        inventory_summary=inventory_summary,
+        inventory_summary=get_inventory_summary(),
         recent_enquiries=recent_enquiries,
-        db_connected=db_connected,
-        health_ok=health_ok,
         app_version=Config.APP_VERSION,
         # Sprint 8 Review: lets an employee see at a glance, from the page
         # they're already most likely to have open during a deploy, that
@@ -413,6 +396,11 @@ def update_maintenance():
 
     if session.get("Role") != "Admin":
         abort(403)
+
+    # Checked after the role, so a non-Admin always gets 403.
+    if not validate_csrf():
+        flash("Your form expired or could not be verified. Please try again.", "warning")
+        return redirect(url_for("employee.dashboard"))
 
     desired_state = request.form.get("state")
     if desired_state not in ("enable", "disable"):

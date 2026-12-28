@@ -10,14 +10,13 @@ Author  : Srikar
 =========================================================
 -->
 
-{% extends "layout/base.html" %}
+{% extends "layout/portal.html" %}
 
 {% block title %}
 Inventory Summary - Employee Portal - Sridevi Enterprises
 {% endblock %}
 
 {% block page_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/employee_nav.css') }}">
 <style>
     .inventory-container {
         min-height: calc(100vh - 120px);
@@ -445,8 +444,6 @@ Inventory Summary - Employee Portal - Sridevi Enterprises
 
 {% block content %}
 <div class="inventory-container">
-    {% include 'components/employee_nav.html' %}
-
     <!-- Inventory Content -->
     <div class="inventory-content">
         <div class="container">
@@ -563,7 +560,7 @@ Inventory Summary - Employee Portal - Sridevi Enterprises
             {% endif %}
 
             <!-- Low Stock List -->
-            <h2 class="section-heading">Low Stock Products</h2>
+            <h2 class="section-heading" id="low-stock">Low Stock Products</h2>
             <div class="threshold-note">
                 <i class="fas fa-info-circle"></i>
                 <span>
@@ -649,7 +646,7 @@ Inventory Summary - Employee Portal - Sridevi Enterprises
             {% endif %}
 
             <!-- Out of Stock List -->
-            <h2 class="section-heading">Out of Stock Products</h2>
+            <h2 class="section-heading" id="out-of-stock">Out of Stock Products</h2>
             {% if out_of_stock_products %}
             <div class="inventory-table-container">
                 <table class="inventory-table">

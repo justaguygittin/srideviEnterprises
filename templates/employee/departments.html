@@ -9,14 +9,13 @@ Author  : Srikar
 =========================================================
 -->
 
-{% extends "layout/base.html" %}
+{% extends "layout/portal.html" %}
 
 {% block title %}
 Departments - Employee Portal - Sridevi Enterprises
 {% endblock %}
 
 {% block page_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/employee_nav.css') }}">
 <style>
     .departments-container {
         min-height: calc(100vh - 120px);
@@ -192,8 +191,6 @@ Departments - Employee Portal - Sridevi Enterprises
 
 {% block content %}
 <div class="departments-container">
-    {% include 'components/employee_nav.html' %}
-
     <div class="departments-content">
         <div class="container">
             <div class="departments-header">

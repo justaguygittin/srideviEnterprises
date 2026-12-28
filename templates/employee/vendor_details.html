@@ -1,0 +1,71 @@
+{#
+=========================================================
+Project : Sridevi Enterprises
+File    : vendor_details.html
+Purpose : One vendor. Bank and UPI details are only sent to Admins.
+
+Author  : Srikar
+=========================================================
+#}
+{% extends "layout/portal.html" %}
+
+{% block title %}
+{{ vendor.vendor_name }} - Employee Portal - Sridevi Enterprises
+{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/vendors.css') }}">
+{% endblock %}
+
+{% macro row(label, value) %}
+<dt>{{ label }}</dt><dd>{% if value %}{{ value }}{% else %}<span class="vendors-incomplete">Not added</span>{% endif %}</dd>
+{% endmacro %}
+
+{% block content %}
+<div class="vendors vendors-narrow">
+    <a href="{{ url_for('vendors.vendor_list') }}" class="vendors-back"><i class="fas fa-arrow-left" aria-hidden="true"></i>All vendors</a>
+    <div class="vendors-head">
+        <h1>{{ vendor.vendor_name }}</h1>
+        <div class="vendors-buttons">
+            <a href="tel:{{ vendor.phone }}" class="btn btn-outline-secondary"><i class="fas fa-phone" aria-hidden="true"></i>Call</a>
+            <a href="{{ url_for('vendors.edit_vendor', vendor_id=vendor.vendor_id) }}" class="btn btn-primary"><i class="fas fa-pen" aria-hidden="true"></i>Edit</a>
+        </div>
+    </div>
+
+    {% if vendor.missing %}
+    <div class="alert alert-warning">Still missing: {{ vendor.missing|join(', ') }}.</div>
+    {% endif %}
+
+    <section class="vendors-card">
+        <h2>Contact</h2>
+        <dl class="vendors-details">
+            {{ row('Phone', vendor.phone) }}
+            {{ row('Second phone or WhatsApp', vendor.alt_phone) }}
+            {{ row('Contact person', vendor.contact_person) }}
+            {{ row('Email', vendor.email) }}
+            {{ row('Address', vendor.address) }}
+        </dl>
+    </section>
+
+    <section class="vendors-card">
+        <h2>Business</h2>
+        <dl class="vendors-details">
+            {{ row('GSTIN', 'No GSTIN (not registered)' if vendor.has_no_gstin else vendor.gstin) }}
+            {{ row('What they supply', vendor.supplies) }}
+            <dt>Notes</dt><dd>{{ vendor.notes or 'None' }}</dd>
+        </dl>
+    </section>
+
+    {% if is_admin %}
+    <section class="vendors-card">
+        <h2>Payment details</h2>
+        <p class="vendors-muted">Only admins can see these.</p>
+        <dl class="vendors-details">
+            {{ row('Bank account number', vendor.bank_account) }}
+            {{ row('IFSC', vendor.bank_ifsc) }}
+            {{ row('UPI ID', vendor.upi_id) }}
+        </dl>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

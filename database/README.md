@@ -26,6 +26,7 @@ gsrikari_Sridevi_Enterprises
 - ProductImages
 - StockHistory
 - Users
+- Vendors
 
 ## Schema Files
 
@@ -58,4 +59,5 @@ Never create a database from an export or a partial import.
 - ProductImages stores image paths.
 - StockHistory is employee-only. Extended in `009_alter_stockhistory_add_transaction_columns.sql` (v1.0 Sprint 5 foundation) with `TransactionType`, `QuantityChanged`, `ReferenceType`, `ReferenceID` - no new table, no rename, no existing columns/data touched.
 - Users manages authentication.
+- Vendors (`021_create_vendors.sql`) is the vendor list. `BankAccountNumber`, `BankIFSC` and `UPIID` are Admin-only; `services/vendor_service.py` never selects them for an Employee. `HasNoGSTIN = 1` means "not registered", while `GSTIN IS NULL` alone means "not entered yet".
 - `012_add_performance_indexes.sql` (v1.1 Sprint 12) adds indexes on `Catalog.Department`/`category`/`brand` and `ProductImages`/`ProductDetails.ProductID` - purely additive, no column/table change.

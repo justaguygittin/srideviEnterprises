@@ -12,7 +12,7 @@ Author  : Srikar
 =========================================================
 -->
 
-{% extends "layout/base.html" %}
+{% extends "layout/portal.html" %}
 
 {% block title %}
 Invoice Number Settings - Admin - Sridevi Enterprises
@@ -20,14 +20,11 @@ Invoice Number Settings - Admin - Sridevi Enterprises
 
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/products.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/employee_nav.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/account_password.css') }}">
 {% endblock %}
 
 {% block content %}
 <div class="portal-container">
-    {% include 'components/employee_nav.html' %}
-
     <div class="portal-content">
         <div class="container">
             <div class="portal-card portal-card-wide">

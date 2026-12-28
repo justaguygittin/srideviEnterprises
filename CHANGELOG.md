@@ -12,6 +12,17 @@ version string is `Config.APP_VERSION` in `config.py`, surfaced at runtime via
 
 `Config.APP_VERSION` unchanged (`v1.1.0`).
 
+### Changed
+
+- **Portal menu and dashboards redesigned.** Logged-in pages use a sidebar
+  (bottom bar on phones) in place of the public website header and footer. The
+  dashboard has large quick actions and one Stock health card. Recent enquiries,
+  System status and the Maintenance control are now Admin only.
+
+### Security
+
+- The Maintenance Mode form now needs a CSRF token.
+
 ### Fixed
 
 - **Invoice PDF printed every character as an empty box on HostyCare.** The
@@ -22,6 +33,12 @@ version string is `Config.APP_VERSION` in `config.py`, surfaced at runtime via
   font installation needed. `services/pdf_service.py`, `templates/invoice_pdf.html`.
 
 ### Added
+
+- **Vendor list** (`/employee/vendors`) — search, paging, add and edit for
+  Admins and Employees; only name and phone are required and missing details are
+  flagged. Bank account, IFSC and UPI ID are Admin only. Admins can import
+  vendors from Excel. Migration `021`; **new dependency `openpyxl`**. See
+  `AI_CONTEXT.md` → "Vendor List".
 
 - **Showroom map on the Contact and home pages** — replaces both "map coming
   soon" placeholders with an embedded Google Map and a "Get Directions" button.

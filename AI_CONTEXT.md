@@ -1086,7 +1086,7 @@ Customers cannot: Access employee portal, Edit products, Manage data.
 
 ### Employee Permissions
 
-Employees can: Login, Access dashboard, View products, Add products, Edit products, Upload product images, View customer enquiries.
+Employees can: Login, Access dashboard, View products, Add products, Edit products, Upload product images, View customer enquiries, View/add/edit vendors (without bank details).
 
 Employees cannot: Delete products, Delete product images, Manage users, Access admin settings.
 
@@ -1144,6 +1144,27 @@ Added after Admin Invoice Number Configuration (unreleased; `APP_VERSION` unchan
 - **No API key**: the key-less embed `https://www.google.com/maps?q=<query>&output=embed` in a lazy-loaded iframe, plus a "Get Directions" link to the official Maps URL `https://www.google.com/maps/dir/?api=1&destination=<query>` (new tab, `noopener noreferrer`). No Maps JavaScript API, billing account or new dependency.
 - **Query**: `SHOWROOM_MAP_QUERY` (optional), else `BUSINESS_ADDRESS`; whitespace collapsed, capped at 200 chars, URL-encoded with `quote_plus`. Both blank → the whole map section is not rendered. A postal address may resolve to a nearby street rather than the shop, so production should use `latitude,longitude` or the exact Google Maps listing name.
 - No database change. The map appears on `/contact` and in the home page's "Visit Us" section (`templates/customer/home.html`, reusing `.contact-map-frame` from `products.css`); not in the footer.
+
+## Portal Layout
+
+Supersedes every earlier description in this file of the portal's horizontal nav bar and of the dashboard's Welcome Card / Statistics / Quick Actions / Operations sections.
+
+- **Layout**: every logged-in page extends `layout/portal.html` (itself extending `layout/base.html`, whose `site_header`, `site_footer`, `layout_css` and `body_class` blocks it overrides). It includes `components/employee_nav.html` once; pages no longer include the nav or its CSS themselves. Login, forgot and reset pages still extend `base.html` and keep the public navbar.
+- **Menu**: one `nav_groups` list in `employee_nav.html` builds both the sidebar (≥769px) and the phone bottom bar with Bootstrap Collapse sheets (≤768px). Pages must pass `role` and `current_page`. Counts come from `services/portal_service.py: get_nav_counts()`, one query per page; a database error there hides the counts, not the page.
+- **Dashboard** (`employee/dashboard.html`, `css/dashboard.css`): both roles get quick actions and Stock health. Recent enquiries, System status and the Maintenance control are Admin only, and their data is not loaded for Employees. The "Maintenance Mode is on" notice shows to both.
+- `POST /employee/maintenance` checks the role first (403), then CSRF.
+- Tests: `tests/test_portal_layout.py`.
+
+## Vendor List
+
+Vendor Management stage 1. Code: `routes/vendors.py`, `services/vendor_service.py`, `services/vendor_import_service.py`, `templates/employee/vendor*.html`, `templates/admin/vendor_import.html`, `static/css/vendors.css`, tests `tests/test_vendors.py`. Migration 021; rollback `database/rollback/021_vendors_rollback.sql`.
+
+- **Permissions**: Admins and Employees can view, add and edit vendors. Bank account, IFSC and UPI ID, and the Excel import, are Admin only. `vendor_service` functions take `include_payment`; without it those columns are never selected, validated or updated, so an Employee's save cannot reveal or erase them.
+- **Required**: name and phone only. Other missing details are listed as missing (payment details only to Admins). "No GSTIN" (`HasNoGSTIN`) counts as complete.
+- **Duplicates**: same GSTIN, or same name and phone, is refused.
+- **Import** (`.xlsx`, 2 MB, 1000 vendors, first sheet): read in memory, never stored. Adds only; duplicates and invalid rows are skipped and reported by row number; the rest save in one transaction. Numeric account numbers over 15 digits are refused because Excel alters them.
+- **No delete** exists yet, by design: vendor bills will reference vendors.
+- **Later stages, not built**: vendor bills with stock, payments, reports.
 
 ## Business Rules
 

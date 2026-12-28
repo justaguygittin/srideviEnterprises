@@ -61,15 +61,20 @@ TODO:
     <link rel="stylesheet" href="{{ url_for('static', filename='css/components/maintenance_banner.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/components/whatsapp_button.css') }}">
 
+    <!-- Layout Specific CSS (layout/portal.html) -->
+    {% block layout_css %}{% endblock %}
+
     <!-- Page Specific CSS -->
     {% block page_css %}
     {% endblock %}
 
 </head>
 
-<body>
+<body class="{% block body_class %}{% endblock %}">
 
+    {% block site_header %}
     {% include 'components/navbar.html' %}
+    {% endblock %}
 
     {% if show_maintenance_banner %}
     {% include 'components/maintenance_banner.html' %}
@@ -84,7 +89,9 @@ TODO:
 
     </main>
 
+    {% block site_footer %}
     {% include 'components/footer.html' %}
+    {% endblock %}
 
     {% if whatsapp.show_floating %}
     {% include 'components/whatsapp_button.html' %}

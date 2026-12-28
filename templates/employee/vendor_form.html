@@ -1,0 +1,114 @@
+{#
+=========================================================
+Project : Sridevi Enterprises
+File    : vendor_form.html
+Purpose : Add or edit a vendor. The payment section is Admin only; the server ignores those fields from anyone else.
+
+Author  : Srikar
+=========================================================
+#}
+{% extends "layout/portal.html" %}
+
+{% block title %}
+{{ 'Edit vendor' if vendor else 'Add vendor' }} - Employee Portal - Sridevi Enterprises
+{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/vendors.css') }}">
+{% endblock %}
+
+{% macro field(name, label, type='text', maximum=100, required=false, wide=false, hint='', rows=0) %}
+<div{% if wide %} class="vendors-form-wide"{% endif %}>
+    <label for="{{ name }}" class="form-label">{{ label }}{% if required %} <span class="vendors-muted">(required)</span>{% endif %}</label>
+    {% set described = ([name ~ '-hint'] if hint else []) + ([name ~ '-error'] if errors[name] else []) %}
+    {% if rows %}
+    <textarea id="{{ name }}" name="{{ name }}" rows="{{ rows }}" maxlength="{{ maximum }}" class="form-control{% if errors[name] %} is-invalid{% endif %}"{% if described %} aria-describedby="{{ described|join(' ') }}"{% endif %}>{{ form_data[name] or '' }}</textarea>
+    {% else %}
+    <input type="{{ type }}" id="{{ name }}" name="{{ name }}" maxlength="{{ maximum }}" value="{{ form_data[name] or '' }}" autocomplete="off" class="form-control{% if errors[name] %} is-invalid{% endif %}"{% if required %} required{% endif %}{% if described %} aria-describedby="{{ described|join(' ') }}"{% endif %}>
+    {% endif %}
+    {% if hint %}<div class="form-text" id="{{ name }}-hint">{{ hint }}</div>{% endif %}
+    {% if errors[name] %}<div class="invalid-feedback d-block" id="{{ name }}-error">{{ errors[name] }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{% block content %}
+{% set back = url_for('vendors.vendor_details', vendor_id=vendor.vendor_id) if vendor else url_for('vendors.vendor_list') %}
+<div class="vendors vendors-narrow">
+    <a href="{{ back }}" class="vendors-back"><i class="fas fa-arrow-left" aria-hidden="true"></i>{{ vendor.vendor_name if vendor else 'All vendors' }}</a>
+    <div class="vendors-head">
+        <div>
+            <h1>{{ 'Edit vendor' if vendor else 'Add vendor' }}</h1>
+            <span class="vendors-muted">Only the name and phone are required. You can add the rest later.</span>
+        </div>
+    </div>
+
+    {% if errors %}
+    <div class="alert alert-danger" role="alert">{{ errors.form or 'Not saved yet. Please fix the fields marked below.' }}</div>
+    {% endif %}
+
+    <form method="POST" id="vendor-form" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <section class="vendors-card">
+            <h2>Contact</h2>
+            <div class="vendors-form-grid">
+                {{ field('vendor_name', 'Vendor name', maximum=150, required=true, wide=true) }}
+                {{ field('phone', 'Phone', type='tel', maximum=25, required=true) }}
+                {{ field('alt_phone', 'Second phone or WhatsApp', type='tel', maximum=25) }}
+                {{ field('contact_person', 'Contact person') }}
+                {{ field('email', 'Email', type='email') }}
+                {{ field('address', 'Address', maximum=500, wide=true, rows=2) }}
+            </div>
+        </section>
+
+        <section class="vendors-card">
+            <h2>Business</h2>
+            <div class="vendors-form-grid">
+                {{ field('gstin', 'GSTIN', maximum=20) }}
+                <div class="form-check align-self-center mt-md-4">
+                    <input type="checkbox" id="has_no_gstin" name="has_no_gstin" value="1" class="form-check-input"{% if form_data.has_no_gstin %} checked{% endif %}>
+                    <label for="has_no_gstin" class="form-check-label">No GSTIN (vendor is not registered)</label>
+                </div>
+                {{ field('supplies', 'What they supply', maximum=500, wide=true, hint='Products or brands, for example ceiling fans, Havells') }}
+                {{ field('notes', 'Notes', maximum=1000, wide=true, rows=3) }}
+            </div>
+        </section>
+
+        {% if is_admin %}
+        <section class="vendors-card">
+            <h2>Payment details</h2>
+            <p class="vendors-muted">Only admins can see these.</p>
+            <div class="vendors-form-grid">
+                {{ field('bank_account', 'Bank account number', maximum=25) }}
+                {{ field('bank_ifsc', 'IFSC', maximum=15) }}
+                {{ field('upi_id', 'UPI ID') }}
+            </div>
+        </section>
+        {% endif %}
+
+        <div class="vendors-buttons">
+            <button type="submit" class="btn btn-primary" id="vendor-save">Save vendor</button>
+            <a href="{{ back }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+
+<script>
+(function () {
+    var gstin = document.getElementById("gstin");
+    var noGstin = document.getElementById("has_no_gstin");
+    function sync() { gstin.disabled = noGstin.checked; }
+    noGstin.addEventListener("change", sync);
+    sync();
+    document.getElementById("vendor-form").addEventListener("submit", function () {
+        document.getElementById("vendor-save").disabled = true;
+    });
+    // Coming back with the browser's Back button must not leave Save disabled.
+    window.addEventListener("pageshow", function () {
+        document.getElementById("vendor-save").disabled = false;
+    });
+    var firstError = document.querySelector(".is-invalid");
+    if (firstError) { firstError.focus(); }
+})();
+</script>
+{% endblock %}

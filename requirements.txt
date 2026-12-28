@@ -6,3 +6,6 @@ python-dotenv==1.1.1
 # Invoice Generator module (services/invoice_service.py, services/pdf_service.py)
 num2words==0.5.14
 playwright==1.49.1
+
+# Vendor list Excel import (services/vendor_import_service.py)
+openpyxl==3.1.5

@@ -1,0 +1,240 @@
+/*
+=========================================================
+Project : Sridevi Enterprises
+File    : vendors.css
+Purpose : Vendor list, details, form and import pages.
+
+Author  : Srikar
+=========================================================
+*/
+
+.vendors {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 1.75rem 2.25rem 2.5rem;
+    color: #1B2433;
+}
+
+.vendors-narrow {
+    max-width: 860px;
+}
+
+.vendors h1 {
+    margin: 0;
+    font: 600 1.6rem/1.3 'Poppins', sans-serif;
+    overflow-wrap: anywhere;
+}
+
+.vendors h2 {
+    margin: 0 0 1rem;
+    font: 600 1.1rem/1.4 'Poppins', sans-serif;
+}
+
+.vendors-muted {
+    color: #55606F;
+}
+
+.vendors-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    margin-bottom: 1.25rem;
+}
+
+.vendors-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.vendors .btn {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.vendors .btn-primary {
+    --bs-btn-bg: #1E4FA3;
+    --bs-btn-border-color: #1E4FA3;
+    --bs-btn-hover-bg: #173F85;
+    --bs-btn-hover-border-color: #173F85;
+}
+
+.vendors-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    color: #1E4FA3;
+    text-decoration: none;
+}
+
+.vendors-card {
+    margin-bottom: 1.25rem;
+    padding: 1.25rem 1.5rem;
+    border: 1px solid #DDE3EC;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.vendors-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.vendors-filter input {
+    flex: 1 1 260px;
+}
+
+.vendors-filter select {
+    flex: 0 1 220px;
+}
+
+.vendors-table {
+    width: 100%;
+    margin: 0;
+}
+
+.vendors-table th {
+    color: #55606F;
+    font-weight: 500;
+}
+
+.vendors-table th,
+.vendors-table td {
+    padding: 0.75rem 0.75rem 0.75rem 0;
+    border-bottom: 1px solid #DDE3EC;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.vendors-table tr:last-child td {
+    border-bottom: 0;
+}
+
+.vendors-table a {
+    color: #1E4FA3;
+    font-weight: 500;
+}
+
+.vendors-table small {
+    display: block;
+    color: #55606F;
+    font-size: 0.875rem;
+}
+
+/* Phone, GSTIN and status must not break mid-word. */
+.vendors-nowrap {
+    white-space: nowrap;
+}
+
+.vendors-incomplete {
+    color: #8A5A00;
+    font-weight: 500;
+}
+
+.vendors-details {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    margin: 0;
+}
+
+.vendors-details dt,
+.vendors-details dd {
+    margin: 0;
+    padding: 0.65rem 0;
+    border-top: 1px solid #DDE3EC;
+    overflow-wrap: anywhere;
+}
+
+.vendors-details dt {
+    color: #55606F;
+    font-weight: 400;
+}
+
+.vendors-details dd {
+    white-space: pre-line;
+}
+
+.vendors-details dt:first-of-type,
+.vendors-details dd:first-of-type {
+    border-top: 0;
+}
+
+.vendors-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 1.25rem;
+}
+
+.vendors-form-wide {
+    grid-column: 1 / -1;
+}
+
+.vendors-pages {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+}
+
+@media (max-width: 768px) {
+    .vendors {
+        padding: 1.25rem 1rem 1.75rem;
+    }
+
+    .vendors-card {
+        padding: 1rem;
+    }
+
+    .vendors-form-grid,
+    .vendors-details {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .vendors-details dt {
+        padding-bottom: 0;
+    }
+
+    .vendors-details dd {
+        padding-top: 0.1rem;
+        border-top: 0;
+    }
+
+}
+
+/* The list's rows become stacked cards when five columns no longer fit. */
+@media (max-width: 1000px) {
+    .vendors-stack thead {
+        display: none;
+    }
+
+    .vendors-stack tr,
+    .vendors-stack td {
+        display: block;
+    }
+
+    .vendors-stack tr {
+        padding: 0.75rem 0;
+        border-bottom: 1px solid #DDE3EC;
+    }
+
+    .vendors-stack tr:last-child {
+        border-bottom: 0;
+    }
+
+    .vendors-stack td {
+        padding: 0.15rem 0;
+        border: 0;
+    }
+
+    .vendors-stack td:empty {
+        display: none;
+    }
+}

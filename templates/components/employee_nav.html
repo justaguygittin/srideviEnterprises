@@ -1,101 +1,116 @@
-<!--
+{#
 =========================================================
 Project : Sridevi Enterprises
 File    : employee_nav.html
-Purpose : Shared employee portal navigation bar.
-          Expects `current_page` in the including template's context.
+Purpose : Portal navigation, included once by layout/portal.html.
+          Expects `role` and `current_page` in the page's context.
 
-          Desktop (>=769px): unchanged horizontal nav bar.
-          Mobile (<=768px): collapses behind a hamburger toggle using
-          Bootstrap's built-in Collapse component (data-bs-toggle=
-          "collapse") - the same mechanism already used by the customer
-          navbar's own mobile toggle and by the Inventory Summary page's
-          Category Summary toggle. No page-specific JavaScript file is
-          needed; see employee_nav.css for the CSS-only icon rotation,
-          height cap, and body-scroll-lock (via :has()).
+          Desktop (>=769px): fixed sidebar with every page visible.
+          Phone (<=768px): slim brand bar plus a bottom bar; Sell, Stock
+          and More open a sheet using Bootstrap Collapse (no custom JS).
+
+          To add a page, add one entry to nav_groups below - the sidebar
+          and the phone sheets are both built from it. A group with a
+          single page becomes a direct link on phones.
 
 Author  : Srikar
 =========================================================
--->
-<nav class="employee-nav">
-    <div class="container">
-        <div class="employee-nav-bar">
-            <span class="employee-nav-current">
-                {% if current_page == 'dashboard' %}<i class="fas fa-home"></i> Dashboard
-                {% elif current_page == 'products' %}<i class="fas fa-box"></i> Products
-                {% elif current_page == 'departments' %}<i class="fas fa-building"></i> Departments
-                {% elif current_page == 'inventory' %}<i class="fas fa-warehouse"></i> Inventory
-                {% elif current_page == 'enquiries' %}<i class="fas fa-envelope"></i> Enquiries
-                {% elif current_page == 'customers' %}<i class="fas fa-users"></i> Customers
-                {% elif current_page == 'invoices' %}<i class="fas fa-receipt"></i> Invoices
-                {% elif current_page == 'employees' %}<i class="fas fa-user-shield"></i> Employees
-                {% elif current_page == 'account' %}<i class="fas fa-key"></i> Change Password
-                {% else %}<i class="fas fa-bars"></i> Menu
-                {% endif %}
-            </span>
-            <button type="button" class="employee-nav-toggle" data-bs-toggle="collapse" data-bs-target="#employeeNavMenu"
-                aria-expanded="false" aria-controls="employeeNavMenu" aria-label="Toggle employee menu">
-                <i class="fas fa-bars"></i>
-            </button>
-        </div>
-        <ul class="employee-nav-list collapse" id="employeeNavMenu">
-            <li class="employee-nav-item">
-                <a href="{{ url_for('employee.dashboard') }}" class="employee-nav-link {% if current_page == 'dashboard' %}active{% endif %}" {% if current_page == 'dashboard' %}aria-current="page"{% endif %}>
-                    <i class="fas fa-home"></i> Dashboard
-                </a>
-            </li>
-            <li class="employee-nav-item">
-                <a href="{{ url_for('employee.products') }}" class="employee-nav-link {% if current_page == 'products' %}active{% endif %}" {% if current_page == 'products' %}aria-current="page"{% endif %}>
-                    <i class="fas fa-box"></i> Products
-                </a>
-            </li>
-            <li class="employee-nav-item">
-                <a href="{{ url_for('employee.departments') }}" class="employee-nav-link {% if current_page == 'departments' %}active{% endif %}" {% if current_page == 'departments' %}aria-current="page"{% endif %}>
-                    <i class="fas fa-building"></i> Departments
-                </a>
-            </li>
-            <li class="employee-nav-item">
-                <a href="{{ url_for('employee.inventory') }}" class="employee-nav-link {% if current_page == 'inventory' %}active{% endif %}" {% if current_page == 'inventory' %}aria-current="page"{% endif %}>
-                    <i class="fas fa-warehouse"></i> Inventory
-                </a>
-            </li>
-            <li class="employee-nav-item">
-                <a href="{{ url_for('employee.enquiries') }}" class="employee-nav-link {% if current_page == 'enquiries' %}active{% endif %}" {% if current_page == 'enquiries' %}aria-current="page"{% endif %}>
-                    <i class="fas fa-envelope"></i> Enquiries
-                </a>
-            </li>
-            <li class="employee-nav-item">
-                <a href="{{ url_for('employee.customers') }}" class="employee-nav-link {% if current_page == 'customers' %}active{% endif %}" {% if current_page == 'customers' %}aria-current="page"{% endif %}>
-                    <i class="fas fa-users"></i> Customers
-                </a>
-            </li>
-            <li class="employee-nav-item">
-                <a href="{{ url_for('receipts.history') }}" class="employee-nav-link {% if current_page == 'invoices' %}active{% endif %}" {% if current_page == 'invoices' %}aria-current="page"{% endif %}>
-                    <i class="fas fa-receipt"></i> Invoices
-                </a>
-            </li>
-            {% if role == 'Admin' %}
-            <li class="employee-nav-item">
-                <a href="{{ url_for('admin.employees') }}" class="employee-nav-link {% if current_page == 'employees' %}active{% endif %}" {% if current_page == 'employees' %}aria-current="page"{% endif %}>
-                    <i class="fas fa-user-shield"></i> Employees
-                </a>
-            </li>
-            <li class="employee-nav-item">
-                <a href="{{ url_for('admin.invoice_numbering') }}" class="employee-nav-link {% if current_page == 'invoice_numbering' %}active{% endif %}" {% if current_page == 'invoice_numbering' %}aria-current="page"{% endif %}>
-                    <i class="fas fa-hashtag"></i> Invoice Numbers
-                </a>
-            </li>
-            {% endif %}
-            <li class="employee-nav-item">
-                <a href="{{ url_for('employee.change_password') }}" class="employee-nav-link {% if current_page == 'account' %}active{% endif %}" {% if current_page == 'account' %}aria-current="page"{% endif %}>
-                    <i class="fas fa-key"></i> Password
-                </a>
-            </li>
-            <li class="employee-nav-item employee-nav-item-logout">
-                <a href="{{ url_for('employee.logout') }}" class="employee-nav-link logout">
-                    <i class="fas fa-sign-out-alt"></i> Logout
-                </a>
-            </li>
-        </ul>
+#}
+{% set counts = get_nav_counts() %}
+{% set nav_groups = [
+    {'key': 'sell', 'label': 'Sell', 'icon': 'fa-receipt', 'pages': [
+        ('invoices', 'Invoices', 'fa-receipt', url_for('receipts.history'), counts.invoices),
+        ('customers', 'Customers', 'fa-users', url_for('employee.customers'), counts.customers),
+        ('enquiries', 'Enquiries', 'fa-envelope', url_for('employee.enquiries'), counts.enquiries),
+    ]},
+    {'key': 'stock', 'label': 'Stock', 'icon': 'fa-box', 'pages': [
+        ('products', 'Products', 'fa-box', url_for('employee.products'), counts.products),
+        ('inventory', 'Inventory', 'fa-warehouse', url_for('employee.inventory'), none),
+        ('departments', 'Departments', 'fa-building', url_for('employee.departments'), none),
+    ]},
+    {'key': 'buy', 'label': 'Buy', 'icon': 'fa-truck', 'pages': [
+        ('vendors', 'Vendors', 'fa-truck', url_for('vendors.vendor_list'), none),
+    ]},
+] %}
+{% set manage_pages = [
+    ('employees', 'Employees', 'fa-user-shield', url_for('admin.employees'), none),
+    ('invoice_numbering', 'Invoice numbers', 'fa-hashtag', url_for('admin.invoice_numbering'), none),
+] if role == 'Admin' else [] %}
+{% set account_pages = [
+    ('website', 'View website', 'fa-arrow-up-right-from-square', url_for('customer.home'), none),
+    ('account', 'Change password', 'fa-key', url_for('employee.change_password'), none),
+    ('logout', 'Log out', 'fa-right-from-bracket', url_for('employee.logout'), none),
+] %}
+
+{% macro nav_link(page) %}
+<a href="{{ page[3] }}" class="portal-link{% if current_page == page[0] %} active{% endif %}"{% if current_page == page[0] %} aria-current="page"{% endif %}>
+    <i class="fas {{ page[2] }}" aria-hidden="true"></i><span>{{ page[1] }}</span>
+    {% if page[4] is not none and page[4] is defined %}<span class="portal-link-count">{{ page[4] }}</span>{% endif %}
+</a>
+{% endmacro %}
+
+<aside class="portal-sidebar">
+    <a href="{{ url_for('employee.dashboard') }}" class="portal-brand">
+        <span class="portal-brand-logo"><img src="{{ url_for('static', filename='images/logo.png') }}" alt=""></span>
+        <span>Sridevi Enterprises</span>
+    </a>
+    <nav class="portal-sidebar-nav" aria-label="Portal">
+        {{ nav_link(('dashboard', 'Dashboard', 'fa-home', url_for('employee.dashboard'), none)) }}
+        {% for group in nav_groups %}
+        <div class="portal-group-label">{{ group.label }}</div>
+        {% for page in group.pages %}{{ nav_link(page) }}{% endfor %}
+        {% endfor %}
+        {% if manage_pages %}
+        <div class="portal-group-label">Manage</div>
+        {% for page in manage_pages %}{{ nav_link(page) }}{% endfor %}
+        {% endif %}
+    </nav>
+    <nav class="portal-sidebar-account" aria-label="Account">
+        {% for page in account_pages %}{{ nav_link(page) }}{% endfor %}
+    </nav>
+</aside>
+
+<div class="portal-topbar">
+    <img src="{{ url_for('static', filename='images/logo.png') }}" alt="">
+    <span>Sridevi Enterprises</span>
+</div>
+
+<div class="portal-bottom" id="portalBottom">
+    {% for group in nav_groups if group.pages|length > 1 %}
+    <div class="collapse portal-sheet" id="portalSheet-{{ group.key }}" data-bs-parent="#portalBottom">
+        <nav class="portal-sheet-body" aria-label="{{ group.label }}">
+            <div class="portal-sheet-title">{{ group.label }}</div>
+            {% for page in group.pages %}{{ nav_link(page) }}{% endfor %}
+        </nav>
     </div>
-</nav>
+    {% endfor %}
+    <div class="collapse portal-sheet" id="portalSheet-more" data-bs-parent="#portalBottom">
+        <nav class="portal-sheet-body" aria-label="More">
+            <div class="portal-sheet-title">More</div>
+            {% for page in manage_pages + account_pages %}{{ nav_link(page) }}{% endfor %}
+        </nav>
+    </div>
+
+    <div class="portal-tabs">
+        <a href="{{ url_for('employee.dashboard') }}" class="portal-tab{% if current_page == 'dashboard' %} active{% endif %}"{% if current_page == 'dashboard' %} aria-current="page"{% endif %}>
+            <i class="fas fa-home" aria-hidden="true"></i>Home
+        </a>
+        {% for group in nav_groups %}
+        {% set in_group = current_page in group.pages|map(attribute=0)|list %}
+        {% if group.pages|length == 1 %}
+        <a href="{{ group.pages[0][3] }}" class="portal-tab{% if in_group %} active{% endif %}"{% if in_group %} aria-current="page"{% endif %}>
+            <i class="fas {{ group.icon }}" aria-hidden="true"></i>{{ group.label }}
+        </a>
+        {% else %}
+        <button type="button" class="portal-tab{% if in_group %} active{% endif %}" data-bs-toggle="collapse"
+            data-bs-target="#portalSheet-{{ group.key }}" aria-expanded="false" aria-controls="portalSheet-{{ group.key }}">
+            <i class="fas {{ group.icon }}" aria-hidden="true"></i>{{ group.label }}
+        </button>
+        {% endif %}
+        {% endfor %}
+        <button type="button" class="portal-tab{% if current_page in ('employees', 'invoice_numbering', 'account') %} active{% endif %}" data-bs-toggle="collapse"
+            data-bs-target="#portalSheet-more" aria-expanded="false" aria-controls="portalSheet-more">
+            <i class="fas fa-bars" aria-hidden="true"></i>More
+        </button>
+    </div>
+</div>

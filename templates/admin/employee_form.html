@@ -11,7 +11,7 @@ Author  : Srikar
 =========================================================
 -->
 
-{% extends "layout/base.html" %}
+{% extends "layout/portal.html" %}
 
 {% block title %}
 Add Employee - Admin - Sridevi Enterprises
@@ -19,14 +19,11 @@ Add Employee - Admin - Sridevi Enterprises
 
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/products.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/employee_nav.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/account_password.css') }}">
 {% endblock %}
 
 {% block content %}
 <div class="portal-container">
-    {% include 'components/employee_nav.html' %}
-
     <div class="portal-content">
         <div class="container">
             <a href="{{ url_for('admin.employees') }}" class="back-link"><i class="fa-solid fa-arrow-left me-2" aria-hidden="true"></i>Back to Employees</a>

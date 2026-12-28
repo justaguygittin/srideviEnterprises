@@ -1,0 +1,26 @@
+{#
+=========================================================
+Project : Sridevi Enterprises
+File    : portal.html
+Purpose : Layout for every logged-in Employee/Admin portal page.
+          Extends base.html but replaces the customer navbar and footer
+          with the portal sidebar (desktop) / bottom bar (phone).
+
+          Pages must pass `role` and `current_page`.
+
+Author  : Srikar
+=========================================================
+#}
+{% extends "layout/base.html" %}
+
+{% block layout_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/employee_nav.css') }}">
+{% endblock %}
+
+{% block body_class %}portal-body{% endblock %}
+
+{% block site_header %}
+{% include 'components/employee_nav.html' %}
+{% endblock %}
+
+{% block site_footer %}{% endblock %}

@@ -8,14 +8,13 @@ Author  : Srikar
 =========================================================
 -->
 
-{% extends "layout/base.html" %}
+{% extends "layout/portal.html" %}
 
 {% block title %}
 Enquiries - Employee Portal - Sridevi Enterprises
 {% endblock %}
 
 {% block page_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/employee_nav.css') }}">
 <style>
     .enquiries-container {
         min-height: calc(100vh - 120px);
@@ -400,8 +399,6 @@ Enquiries - Employee Portal - Sridevi Enterprises
 
 {% block content %}
 <div class="enquiries-container">
-    {% include 'components/employee_nav.html' %}
-
     <!-- Enquiries Content -->
     <div class="enquiries-content">
         <div class="container">

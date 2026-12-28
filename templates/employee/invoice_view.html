@@ -9,14 +9,13 @@ Author  : Srikar
 =========================================================
 -->
 
-{% extends "layout/base.html" %}
+{% extends "layout/portal.html" %}
 
 {% block title %}
 Invoice #{{ "%05d"|format(invoice.InvoiceNumber) }} - Employee Portal - Sridevi Enterprises
 {% endblock %}
 
 {% block page_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/employee_nav.css') }}">
 <style>
     .invoice-view-container {
         min-height: calc(100vh - 120px);
@@ -153,8 +152,6 @@ Invoice #{{ "%05d"|format(invoice.InvoiceNumber) }} - Employee Portal - Sridevi 
 
 {% block content %}
 <div class="invoice-view-container">
-    {% include 'components/employee_nav.html' %}
-
     <div class="invoice-view-content">
         <div class="container">
             <div class="invoice-view-header">

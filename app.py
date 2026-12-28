@@ -10,10 +10,12 @@ from routes.employee import employee_bp
 from routes.admin import admin_bp
 from routes.api import api_bp
 from routes.receipts import receipts_bp
+from routes.vendors import vendors_bp
 from services.csrf_service import get_csrf_token
 from services.email_service import is_email_configured
 from services.maintenance_service import is_maintenance_enabled, verify_maintenance_key
 from services.password_service import get_session_epoch
+from services.portal_service import get_nav_counts
 
 _LOG_FORMAT = "%(asctime)s %(levelname)-8s [%(name)s:%(process)d] %(message)s"
 
@@ -88,6 +90,7 @@ app.register_blueprint(employee_bp)
 app.register_blueprint(admin_bp)
 app.register_blueprint(api_bp)
 app.register_blueprint(receipts_bp)
+app.register_blueprint(vendors_bp)
 
 # One line per worker start. After a Passenger restart this is the first thing
 # in the error log, and it answers the same question GET /health answers -
@@ -138,6 +141,9 @@ if not Config.SESSION_COOKIE_SECURE:
 # services/csrf_service.py - available app-wide so CSRF can later be
 # extended to every form without further wiring).
 app.jinja_env.globals["csrf_token"] = get_csrf_token
+
+# Called only by components/employee_nav.html, so customer pages never run it.
+app.jinja_env.globals["get_nav_counts"] = get_nav_counts
 
 
 @app.before_request

@@ -1,0 +1,89 @@
+{#
+=========================================================
+Project : Sridevi Enterprises
+File    : vendors.html
+Purpose : Vendor list with search and paging.
+
+Author  : Srikar
+=========================================================
+#}
+{% extends "layout/portal.html" %}
+
+{% block title %}
+Vendors - Employee Portal - Sridevi Enterprises
+{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/vendors.css') }}">
+{% endblock %}
+
+{% block content %}
+{% set show = 'incomplete' if filters.incomplete else none %}
+<div class="vendors">
+    <div class="vendors-head">
+        <div>
+            <h1>Vendors</h1>
+            <span class="vendors-muted">{{ total_vendors }} {{ 'vendor' if total_vendors == 1 else 'vendors' }}{% if filters.search or filters.incomplete %} found{% endif %}</span>
+        </div>
+        <div class="vendors-buttons">
+            {% if is_admin %}
+            <a href="{{ url_for('vendors.import_vendors') }}" class="btn btn-outline-secondary"><i class="fas fa-file-excel" aria-hidden="true"></i>Import from Excel</a>
+            {% endif %}
+            <a href="{{ url_for('vendors.add_vendor') }}" class="btn btn-primary"><i class="fas fa-plus" aria-hidden="true"></i>Add vendor</a>
+        </div>
+    </div>
+
+    <form method="GET" action="{{ url_for('vendors.vendor_list') }}" class="vendors-card vendors-filter" role="search">
+        <input type="search" name="search" value="{{ filters.search }}" class="form-control" placeholder="Name, phone, GSTIN or what they supply" aria-label="Search vendors">
+        <select name="show" class="form-select" aria-label="Show">
+            <option value="">All vendors</option>
+            <option value="incomplete"{% if filters.incomplete %} selected{% endif %}>Details missing</option>
+        </select>
+        <button type="submit" class="btn btn-primary">Search</button>
+        {% if filters.search or filters.incomplete %}
+        <a href="{{ url_for('vendors.vendor_list') }}" class="btn btn-outline-secondary">Clear</a>
+        {% endif %}
+    </form>
+
+    <div class="vendors-card">
+        {% if vendors %}
+        <table class="vendors-table vendors-stack">
+            <thead>
+                <tr>
+                    <th scope="col">Vendor</th>
+                    <th scope="col">Phone</th>
+                    <th scope="col">What they supply</th>
+                    <th scope="col">GSTIN</th>
+                    <th scope="col">Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for vendor in vendors %}
+                <tr>
+                    <td><a href="{{ url_for('vendors.vendor_details', vendor_id=vendor.vendor_id) }}">{{ vendor.vendor_name }}</a>{% if vendor.contact_person %}<small>{{ vendor.contact_person }}</small>{% endif %}</td>
+                    <td class="vendors-nowrap"><a href="tel:{{ vendor.phone }}">{{ vendor.phone }}</a>{% if vendor.alt_phone %}<small>{{ vendor.alt_phone }}</small>{% endif %}</td>
+                    <td>{{ (vendor.supplies or '')|truncate(90) }}</td>
+                    <td class="vendors-nowrap">{% if vendor.gstin %}{{ vendor.gstin }}{% elif vendor.has_no_gstin %}No GSTIN{% endif %}</td>
+                    <td class="vendors-nowrap">{% if vendor.missing %}<span class="vendors-incomplete">{{ vendor.missing|length }} missing</span>{% else %}Complete{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% elif filters.search or filters.incomplete %}
+        <p class="mb-0">No vendors match. Try a shorter search, or clear the filter.</p>
+        {% else %}
+        <p class="mb-0">No vendors yet. Add one{% if is_admin %}, or import your Excel sheet{% endif %}.</p>
+        {% endif %}
+    </div>
+
+    {% if total_pages > 1 %}
+    <nav class="vendors-pages" aria-label="Vendor pages">
+        {% if page > 1 %}<a class="btn btn-outline-secondary" href="{{ url_for('vendors.vendor_list', page=page-1, search=filters.search or none, show=show) }}">Previous</a>{% endif %}
+        {% for number in range(start_page, end_page + 1) %}
+        <a class="btn {{ 'btn-primary' if number == page else 'btn-outline-secondary' }}"{% if number == page %} aria-current="page"{% endif %} href="{{ url_for('vendors.vendor_list', page=number, search=filters.search or none, show=show) }}">{{ number }}</a>
+        {% endfor %}
+        {% if page < total_pages %}<a class="btn btn-outline-secondary" href="{{ url_for('vendors.vendor_list', page=page+1, search=filters.search or none, show=show) }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

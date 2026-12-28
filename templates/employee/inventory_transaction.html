@@ -10,7 +10,7 @@ Author  : Srikar
 =========================================================
 -->
 
-{% extends "layout/base.html" %}
+{% extends "layout/portal.html" %}
 
 {% block title %}
 Inventory Transaction - Employee Portal - Sridevi Enterprises
@@ -18,7 +18,6 @@ Inventory Transaction - Employee Portal - Sridevi Enterprises
 
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/products.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/employee_nav.css') }}">
 <style>
     .inventory-transaction-container {
         min-height: calc(100vh - 120px);
@@ -149,8 +148,6 @@ Inventory Transaction - Employee Portal - Sridevi Enterprises
 
 {% block content %}
 <div class="inventory-transaction-container">
-    {% include 'components/employee_nav.html' %}
-
     <div class="inventory-transaction-content">
         <div class="container">
             <a href="{{ url_for('employee.inventory') }}" class="back-link"><i class="fa-solid fa-arrow-left me-2"></i>Back to Inventory Summary</a>

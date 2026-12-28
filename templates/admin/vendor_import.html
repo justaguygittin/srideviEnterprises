@@ -1,0 +1,59 @@
+{#
+=========================================================
+Project : Sridevi Enterprises
+File    : vendor_import.html
+Purpose : Admin - add vendors from an Excel sheet, and report rows that were skipped.
+
+Author  : Srikar
+=========================================================
+#}
+{% extends "layout/portal.html" %}
+
+{% block title %}
+Import vendors - Employee Portal - Sridevi Enterprises
+{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/vendors.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="vendors vendors-narrow">
+    <a href="{{ url_for('vendors.vendor_list') }}" class="vendors-back"><i class="fas fa-arrow-left" aria-hidden="true"></i>All vendors</a>
+    <div class="vendors-head"><h1>Import vendors from Excel</h1></div>
+
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+
+    {% if result %}
+    <div class="alert {{ 'alert-success' if result.added else 'alert-warning' }}" role="status">
+        {{ result.added }} {{ 'vendor' if result.added == 1 else 'vendors' }} added{% if result.skipped %}, {{ result.skipped|length }} {{ 'row' if result.skipped|length == 1 else 'rows' }} skipped{% endif %}.
+        <a href="{{ url_for('vendors.vendor_list') }}" class="alert-link">See all vendors</a>
+    </div>
+    {% if result.skipped %}
+    <section class="vendors-card">
+        <h2>Skipped rows</h2>
+        <p class="vendors-muted">Fix these in your sheet and import it again. Vendors already added will not be repeated.</p>
+        <table class="vendors-table">
+            <thead><tr><th scope="col">Row</th><th scope="col">Vendor</th><th scope="col">Reason</th></tr></thead>
+            <tbody>
+                {% for item in result.skipped %}
+                <tr><td>{{ item.row }}</td><td>{{ item.name }}</td><td>{{ item.reason }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+    {% endif %}
+    {% endif %}
+
+    <section class="vendors-card">
+        <p>Use your own sheet or the template. It needs a <strong>Vendor name</strong> and a <strong>Phone</strong> column; other columns are optional. Only the first sheet is read, up to {{ max_vendors }} vendors at a time. Existing vendors are never changed.</p>
+        <p><a href="{{ url_for('vendors.import_template') }}"><i class="fas fa-download me-1" aria-hidden="true"></i>Download the template</a></p>
+        <form method="POST" enctype="multipart/form-data" id="import-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="file" class="form-label">Excel file (.xlsx, up to 2 MB)</label>
+            <input type="file" id="file" name="file" accept=".xlsx" required class="form-control mb-3">
+            <button type="submit" class="btn btn-primary">Import vendors</button>
+        </form>
+    </section>
+</div>
+{% endblock %}
