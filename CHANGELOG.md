@@ -34,10 +34,24 @@ version string is `Config.APP_VERSION` in `config.py`, surfaced at runtime via
 
 ### Added
 
+- **GeM orders, stage 1** (`/employee/gem`) — GeM orders entered by hand
+  (there is no official GeM API access yet, and nothing scrapes or logs in to
+  the GeM portal): order, contract and bid numbers, buyer, one or more
+  consignees, product lines (optionally linked to a Sridevi catalog product)
+  with GST-inclusive GeM prices and CGST/SGST or IGST totals. 25 statuses with
+  an append-only history of who changed what, when, why and from which IP;
+  internal notes; assigned employee; search plus Open/status, Assigned to me and
+  Delivery overdue filters. Completed and cancelled orders are read-only until
+  an Admin reopens them with a reason.
+  **GeM access** (`/admin/gem-access`, Admin only) gives individual employees
+  the module plus the Purchase, Logistics, Service and Accounts areas; each area
+  unlocks its own statuses. `Users.Role` is unchanged. Migrations `023`, `024`.
+  See `AI_CONTEXT.md` → "GeM Orders".
+
 - **Vendor list** (`/employee/vendors`) — search, paging, add and edit for
   Admins and Employees; only name and phone are required and missing details are
-  flagged. Bank account, IFSC and UPI ID are Admin only. Admins can import
-  vendors from Excel. Migration `021`; **new dependency `openpyxl`**. See
+  flagged. Bank name (with suggestions), account, IFSC and UPI ID are Admin
+  only. Admins can import vendors from Excel. Migrations `021`, `022`; **new dependency `openpyxl`**. See
   `AI_CONTEXT.md` → "Vendor List".
 
 - **Showroom map on the Contact and home pages** — replaces both "map coming

@@ -1,0 +1,299 @@
+{#
+=========================================================
+Project : Sridevi Enterprises
+File    : gem_order_form.html
+Purpose : Add or edit a GeM order: order and buyer details, one or more
+          consignees, and the product lines (each sent to a consignee).
+
+          Rows are named consignee-<n>-<field> and item-<n>-<field>. The
+          server renumbers them 1..n on save, so gaps left by removed rows
+          do not matter. Works without JavaScript for the rows already on
+          the page; JavaScript only adds/removes rows and keeps each line's
+          consignee list in step.
+
+Author  : Srikar
+=========================================================
+#}
+{% extends "layout/portal.html" %}
+
+{% block title %}
+{{ 'Edit' if order else 'Add' }} GeM order - Employee Portal - Sridevi Enterprises
+{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gem.css') }}">
+{% endblock %}
+
+{% macro input(id, name, label, value, error, type='text', maximum=100, required=false, wide=false, hint='', rows=0, list='', attrs='') %}
+{# attrs is only ever a literal written in this template, never user input, so |safe is fine. #}
+<div{% if wide %} class="gem-form-wide"{% endif %}>
+    <label for="{{ id }}" class="form-label">{{ label }}{% if required %} <span class="gem-muted">(required)</span>{% endif %}</label>
+    {% set described = ([id ~ '-hint'] if hint else []) + ([id ~ '-error'] if error else []) %}
+    {% if rows %}
+    <textarea id="{{ id }}" name="{{ name }}" rows="{{ rows }}" maxlength="{{ maximum }}" class="form-control{% if error %} is-invalid{% endif %}"{% if described %} aria-describedby="{{ described|join(' ') }}"{% endif %}>{{ value or '' }}</textarea>
+    {% else %}
+    <input type="{{ type }}" id="{{ id }}" name="{{ name }}" maxlength="{{ maximum }}" value="{{ value or '' }}" autocomplete="off"{% if list %} list="{{ list }}"{% endif %} class="form-control{% if error %} is-invalid{% endif %}"{% if described %} aria-describedby="{{ described|join(' ') }}"{% endif %} {{ attrs|safe }}>
+    {% endif %}
+    {% if hint %}<div class="form-text" id="{{ id }}-hint">{{ hint }}</div>{% endif %}
+    {% if error %}<div class="invalid-feedback d-block" id="{{ id }}-error">{{ error }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro field(name, label) %}{{ input(name, name, label, form_data[name], errors[name], **kwargs) }}{% endmacro %}
+
+{% macro consignee_row(n, row) %}
+{% set p = 'consignee-' ~ n ~ '-' %}
+<div class="gem-row" data-consignee="{{ n }}">
+    <div class="gem-row-head">
+        <h3 class="mb-0">Consignee <span data-number>{{ n }}</span></h3>
+        <button type="button" class="btn btn-sm btn-outline-danger" data-remove>Remove</button>
+    </div>
+    <div class="gem-form-grid">
+        {{ input(p ~ 'name', p ~ 'name', 'Consignee name', row.name, errors[p ~ 'name'], maximum=150, required=true, attrs='data-consignee-name') }}
+        {{ input(p ~ 'contact_person', p ~ 'contact_person', 'Contact person', row.contact_person, errors[p ~ 'contact_person']) }}
+        {{ input(p ~ 'phone', p ~ 'phone', 'Phone', row.phone, errors[p ~ 'phone'], type='tel', maximum=25) }}
+        {{ input(p ~ 'address', p ~ 'address', 'Delivery address', row.address, errors[p ~ 'address'], maximum=500, required=true, wide=true, rows=2) }}
+        {{ input(p ~ 'city', p ~ 'city', 'City', row.city, errors[p ~ 'city']) }}
+        {{ input(p ~ 'district', p ~ 'district', 'District', row.district, errors[p ~ 'district']) }}
+        <div>
+            <label for="{{ p }}state" class="form-label">State <span class="gem-muted">(required)</span></label>
+            <select id="{{ p }}state" name="{{ p }}state" class="form-select{% if errors[p ~ 'state'] %} is-invalid{% endif %}"{% if errors[p ~ 'state'] %} aria-describedby="{{ p }}state-error"{% endif %}>
+                <option value="">Choose…</option>
+                {% for code, state in states %}<option value="{{ code }}"{% if row.state == code %} selected{% endif %}>{{ state }}</option>{% endfor %}
+            </select>
+            {% if errors[p ~ 'state'] %}<div class="invalid-feedback d-block" id="{{ p }}state-error">{{ errors[p ~ 'state'] }}</div>{% endif %}
+        </div>
+        {{ input(p ~ 'pin', p ~ 'pin', 'PIN code', row.pin, errors[p ~ 'pin'], maximum=7, attrs='inputmode="numeric"') }}
+        {{ input(p ~ 'email', p ~ 'email', 'Email', row.email, errors[p ~ 'email'], type='email') }}
+        {{ input(p ~ 'gstin', p ~ 'gstin', 'GSTIN', row.gstin, errors[p ~ 'gstin'], maximum=20) }}
+        {{ input(p ~ 'installation_location', p ~ 'installation_location', 'Installation location', row.installation_location, errors[p ~ 'installation_location'], maximum=255, wide=true) }}
+    </div>
+</div>
+{% endmacro %}
+
+{% macro item_row(n, row) %}
+{% set p = 'item-' ~ n ~ '-' %}
+<div class="gem-row" data-item="{{ n }}">
+    <div class="gem-row-head">
+        <h3 class="mb-0">Product <span data-number>{{ n }}</span></h3>
+        <button type="button" class="btn btn-sm btn-outline-danger" data-remove>Remove</button>
+    </div>
+    <div class="gem-form-grid">
+        {{ input(p ~ 'catalog', p ~ 'catalog', 'Sridevi product (optional)', row.catalog, errors[p ~ 'catalog'], maximum=600, wide=true, list='gem-catalog', hint='Start typing to link this line to a product in the Sridevi catalog. Leave empty if it is not in the catalog.', attrs='data-catalog') }}
+        {{ input(p ~ 'product_name', p ~ 'product_name', 'Product name (as on the GeM order)', row.product_name, errors[p ~ 'product_name'], maximum=255, required=true, wide=true, attrs='data-fill="product_name"') }}
+        {{ input(p ~ 'brand', p ~ 'brand', 'Brand / OEM', row.brand, errors[p ~ 'brand'], maximum=255, attrs='data-fill="brand"') }}
+        {{ input(p ~ 'model', p ~ 'model', 'Model / part number', row.model, errors[p ~ 'model'], maximum=255, attrs='data-fill="model"') }}
+        {{ input(p ~ 'gem_catalogue_id', p ~ 'gem_catalogue_id', 'GeM catalogue ID', row.gem_catalogue_id, errors[p ~ 'gem_catalogue_id'], maximum=60) }}
+        {{ input(p ~ 'quantity', p ~ 'quantity', 'Quantity', row.quantity, errors[p ~ 'quantity'], maximum=9, required=true, attrs='inputmode="numeric"') }}
+        {{ input(p ~ 'unit_price', p ~ 'unit_price', 'Unit price incl. GST (₹)', row.unit_price, errors[p ~ 'unit_price'], maximum=16, required=true, attrs='inputmode="decimal"') }}
+        {{ input(p ~ 'gst_percent', p ~ 'gst_percent', 'GST rate (%)', row.gst_percent, errors[p ~ 'gst_percent'], maximum=6, required=true, attrs='inputmode="decimal" data-fill="gst_percent"') }}
+        <div data-consignee-field>
+            <label for="{{ p }}consignee" class="form-label">Goes to</label>
+            <select id="{{ p }}consignee" name="{{ p }}consignee" class="form-select{% if errors[p ~ 'consignee'] %} is-invalid{% endif %}" data-consignee-select data-selected="{{ row.consignee or '' }}">
+                {% for consignee in form_data.consignees %}
+                <option value="{{ loop.index }}"{% if row.consignee == loop.index %} selected{% endif %}>{{ loop.index }}. {{ consignee.name or 'Consignee ' ~ loop.index }}</option>
+                {% endfor %}
+            </select>
+            {% if errors[p ~ 'consignee'] %}<div class="invalid-feedback d-block">{{ errors[p ~ 'consignee'] }}</div>{% endif %}
+        </div>
+        {{ input(p ~ 'warranty', p ~ 'warranty', 'Warranty', row.warranty, errors[p ~ 'warranty'], maximum=100, hint='For example: 3 years onsite') }}
+        <div class="form-check align-self-center">
+            <input type="checkbox" id="{{ p }}installation_required" name="{{ p }}installation_required" value="1" class="form-check-input"{% if row.installation_required %} checked{% endif %}>
+            <label for="{{ p }}installation_required" class="form-check-label">Installation required</label>
+        </div>
+    </div>
+</div>
+{% endmacro %}
+
+{% block content %}
+{% set back = url_for('gem.order_details', order_id=order.GemOrderID) if order else url_for('gem.order_list') %}
+<div class="gem">
+    <a href="{{ back }}" class="gem-back"><i class="fas fa-arrow-left" aria-hidden="true"></i>{{ 'GeM order ' ~ order.OrderNumber if order else 'All GeM orders' }}</a>
+    <div class="gem-head">
+        <div>
+            <h1>{{ 'Edit GeM order' if order else 'Add GeM order' }}</h1>
+            <span class="gem-muted">Copy the details from the GeM order / contract downloaded from the GeM portal.</span>
+        </div>
+    </div>
+
+    {% if errors %}
+    <div class="alert alert-danger" role="alert">
+        {{ errors.form or 'Not saved yet. Please fix the fields marked below.' }}
+        {% if errors.consignees %}<div>{{ errors.consignees }}</div>{% endif %}
+        {% if errors['items'] %}<div>{{ errors['items'] }}</div>{% endif %}
+    </div>
+    {% endif %}
+
+    <form method="POST" id="gem-order-form" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="updated_at" value="{{ updated_at }}">
+
+        <section class="gem-card">
+            <h2>Order</h2>
+            <div class="gem-form-grid">
+                {{ field('order_number', 'GeM order number', maximum=60, required=true, hint='For example GEMC-511687712345678') }}
+                {{ field('contract_number', 'Contract number', maximum=60) }}
+                {{ field('order_date', 'Order date', type='date', maximum=10, required=true) }}
+                {{ field('bid_number', 'Bid / RA number', maximum=60, hint='For example GEM/2026/B/1234567') }}
+                <div>
+                    <label for="bid_type" class="form-label">How it was won</label>
+                    <select id="bid_type" name="bid_type" class="form-select{% if errors.bid_type %} is-invalid{% endif %}">
+                        <option value="">Not recorded</option>
+                        {% for bid_type in bid_types %}<option value="{{ bid_type }}"{% if form_data.bid_type == bid_type %} selected{% endif %}>{{ bid_type }}</option>{% endfor %}
+                    </select>
+                    {% if errors.bid_type %}<div class="invalid-feedback d-block">{{ errors.bid_type }}</div>{% endif %}
+                </div>
+                {{ field('delivery_due_date', 'Delivery due date', type='date', maximum=10) }}
+                <div>
+                    <label for="assigned_to" class="form-label">Assigned to</label>
+                    <select id="assigned_to" name="assigned_to" class="form-select{% if errors.assigned_to %} is-invalid{% endif %}">
+                        <option value="">Nobody yet</option>
+                        {% for person in assignable %}<option value="{{ person.UserID }}"{% if form_data.assigned_to == person.UserID %} selected{% endif %}>{{ person.DisplayName }}</option>{% endfor %}
+                    </select>
+                    {% if errors.assigned_to %}<div class="invalid-feedback d-block">{{ errors.assigned_to }}</div>{% endif %}
+                </div>
+            </div>
+        </section>
+
+        <section class="gem-card">
+            <h2>Buyer</h2>
+            <div class="gem-form-grid">
+                {{ field('buyer_name', 'Buyer name', maximum=150, required=true) }}
+                {{ field('buyer_designation', 'Designation') }}
+                {{ field('buyer_gem_user_id', 'Buyer GeM user ID') }}
+                {{ field('buyer_organisation', 'Organisation / department / ministry', maximum=255, wide=true) }}
+                {{ field('buyer_phone', 'Phone', type='tel', maximum=25) }}
+                {{ field('buyer_email', 'Email', type='email') }}
+                {{ field('buyer_gstin', 'GSTIN', maximum=20) }}
+            </div>
+        </section>
+
+        <section class="gem-card">
+            <h2>Consignees</h2>
+            <p class="gem-muted">Where the goods are delivered. Add one for each delivery point on the order.</p>
+            <div id="consignee-rows">
+                {% for row in form_data.consignees %}{{ consignee_row(loop.index, row) }}{% endfor %}
+            </div>
+            <button type="button" class="btn btn-outline-primary" id="add-consignee"><i class="fas fa-plus" aria-hidden="true"></i>Add consignee</button>
+        </section>
+
+        <section class="gem-card">
+            <h2>Products</h2>
+            <p class="gem-muted">One line per product per consignee. Prices include GST, as GeM shows them.</p>
+            <div id="item-rows">
+                {% for row in form_data['items'] %}{{ item_row(loop.index, row) }}{% endfor %}
+            </div>
+            <button type="button" class="btn btn-outline-primary" id="add-item"><i class="fas fa-plus" aria-hidden="true"></i>Add product</button>
+        </section>
+
+        <datalist id="gem-catalog">
+            {% for product in catalog %}<option value="{{ product.reference }}"></option>{% endfor %}
+        </datalist>
+
+        <div class="gem-buttons">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-check" aria-hidden="true"></i>{{ 'Save changes' if order else 'Add order' }}</button>
+            <a href="{{ back }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+
+    <template id="consignee-template">{{ consignee_row('__N__', {}) }}</template>
+    <template id="item-template">{{ item_row('__N__', {}) }}</template>
+</div>
+
+<script>
+(function () {
+    "use strict";
+
+    var CATALOG = {
+        {% for product in catalog %}{{ product.reference|tojson }}: { product_name: {{ (product.product_name or '')|tojson }}, brand: {{ (product.brand or '')|tojson }}, model: {{ (product.model or '')|tojson }}, gst_percent: {{ (product.gst_percent|string if product.gst_percent is not none else '')|tojson }} }{{ "," if not loop.last }}
+        {% endfor %}
+    };
+
+    var consignees = document.getElementById("consignee-rows");
+    var items = document.getElementById("item-rows");
+
+    function nextNumber(container, attribute) {
+        var highest = 0;
+        container.querySelectorAll("[" + attribute + "]").forEach(function (row) {
+            highest = Math.max(highest, parseInt(row.getAttribute(attribute), 10) || 0);
+        });
+        return highest + 1;
+    }
+
+    function addRow(container, templateId, attribute) {
+        var number = nextNumber(container, attribute);
+        var html = document.getElementById(templateId).innerHTML.split("__N__").join(String(number));
+        container.insertAdjacentHTML("beforeend", html);
+        var row = container.lastElementChild;
+        var first = row.querySelector("input, select, textarea");
+        if (first) first.focus();
+        return row;
+    }
+
+    // Each product line chooses one consignee. Keep every line's list in
+    // step with the consignee rows; hide it while there is only one.
+    function refreshConsigneeSelects() {
+        var options = [];
+        consignees.querySelectorAll("[data-consignee]").forEach(function (row, index) {
+            var number = row.getAttribute("data-consignee");
+            var name = row.querySelector("[data-consignee-name]").value.trim();
+            row.querySelector("[data-number]").textContent = String(index + 1);
+            options.push({ value: number, label: (index + 1) + ". " + (name || "Consignee " + (index + 1)) });
+        });
+        items.querySelectorAll("[data-item]").forEach(function (row, index) {
+            row.querySelector("[data-number]").textContent = String(index + 1);
+            var select = row.querySelector("[data-consignee-select]");
+            var chosen = select.value || select.getAttribute("data-selected");
+            select.innerHTML = "";
+            options.forEach(function (option) {
+                var element = document.createElement("option");
+                element.value = option.value;
+                element.textContent = option.label;
+                if (option.value === chosen) element.selected = true;
+                select.appendChild(element);
+            });
+            row.querySelector("[data-consignee-field]").hidden = options.length < 2;
+        });
+    }
+
+    document.getElementById("add-consignee").addEventListener("click", function () {
+        addRow(consignees, "consignee-template", "data-consignee");
+        refreshConsigneeSelects();
+    });
+    document.getElementById("add-item").addEventListener("click", function () {
+        addRow(items, "item-template", "data-item");
+        refreshConsigneeSelects();
+    });
+
+    document.getElementById("gem-order-form").addEventListener("click", function (event) {
+        var button = event.target.closest("[data-remove]");
+        if (!button) return;
+        var row = button.closest(".gem-row");
+        var container = row.parentElement;
+        if (container.children.length === 1) {
+            window.alert("An order needs at least one " + (container === items ? "product" : "consignee") + ".");
+            return;
+        }
+        row.remove();
+        refreshConsigneeSelects();
+    });
+
+    consignees.addEventListener("input", function (event) {
+        if (event.target.hasAttribute("data-consignee-name")) refreshConsigneeSelects();
+    });
+
+    // Picking a Sridevi product fills the empty name/brand/model/GST boxes.
+    items.addEventListener("change", function (event) {
+        if (!event.target.hasAttribute("data-catalog")) return;
+        var product = CATALOG[event.target.value];
+        if (!product) return;
+        event.target.closest(".gem-row").querySelectorAll("[data-fill]").forEach(function (input) {
+            var value = product[input.getAttribute("data-fill")];
+            if (!input.value.trim() && value) input.value = value.replace(/\.00$/, "");
+        });
+    });
+
+    refreshConsigneeSelects();
+})();
+</script>
+{% endblock %}

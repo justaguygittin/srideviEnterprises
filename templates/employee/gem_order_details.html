@@ -1,0 +1,222 @@
+{#
+=========================================================
+Project : Sridevi Enterprises
+File    : gem_order_details.html
+Purpose : One GeM order: details, consignees, products, status change,
+          internal notes and the full history.
+
+Author  : Srikar
+=========================================================
+#}
+{% extends "layout/portal.html" %}
+
+{% block title %}
+GeM order {{ order.OrderNumber }} - Employee Portal - Sridevi Enterprises
+{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gem.css') }}">
+{% endblock %}
+
+{% macro row(label, value) %}
+<dt>{{ label }}</dt><dd>{{ value if value else '—' }}</dd>
+{% endmacro %}
+
+{% macro money(value) %}₹{{ '{:,.2f}'.format(value) }}{% endmacro %}
+
+{% macro when(value) %}{{ value.strftime('%d %b %Y, %H:%M') }} UTC{% endmacro %}
+
+{% block content %}
+<div class="gem">
+    <a href="{{ url_for('gem.order_list') }}" class="gem-back"><i class="fas fa-arrow-left" aria-hidden="true"></i>All GeM orders</a>
+    <div class="gem-head">
+        <div>
+            <h1>GeM order {{ order.OrderNumber }}</h1>
+            <span class="gem-status{% if order.closed %} gem-status-closed{% elif order.Status in exception_names %} gem-status-exception{% endif %}">{{ order.Status }}</span>
+            {% if order.due == 'overdue' %}<span class="gem-due-overdue ms-2">Delivery overdue</span>{% elif order.due == 'soon' %}<span class="gem-due-soon ms-2">Delivery due within 7 days</span>{% endif %}
+        </div>
+        <div class="gem-buttons">
+            {% if not order.closed %}
+            <a href="{{ url_for('gem.edit_order', order_id=order.GemOrderID) }}" class="btn btn-primary"><i class="fas fa-pen" aria-hidden="true"></i>Edit order</a>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if order.closed %}
+    <div class="alert alert-info">This order is {{ 'completed' if order.Status == 'Completed / Closed' else 'cancelled' }} and read-only. {% if access.admin %}You can reopen it below.{% else %}Only an admin can reopen it.{% endif %} Notes can still be added.</div>
+    {% endif %}
+
+    <div class="gem-two">
+        <div>
+            <section class="gem-card">
+                <h2>Order</h2>
+                <dl class="gem-details">
+                    {{ row('GeM order number', order.OrderNumber) }}
+                    {{ row('Contract number', order.ContractNumber) }}
+                    {{ row('Bid number', order.BidNumber) }}
+                    {{ row('How it was won', order.BidType) }}
+                    {{ row('Order date', order.OrderDate.strftime('%d %b %Y')) }}
+                    {{ row('Delivery due', order.DeliveryDueDate.strftime('%d %b %Y') if order.DeliveryDueDate else '') }}
+                    {{ row('Assigned to', order.AssignedName) }}
+                    {{ row('Entered', order.Source ~ ' entry by ' ~ (order.CreatedName or '?')) }}
+                </dl>
+            </section>
+
+            <section class="gem-card">
+                <h2>Buyer</h2>
+                <dl class="gem-details">
+                    {{ row('Name', order.BuyerName) }}
+                    {{ row('Designation', order.BuyerDesignation) }}
+                    {{ row('Organisation / department', order.BuyerOrganisation) }}
+                    {{ row('GeM user ID', order.BuyerGemUserID) }}
+                    <dt>Phone</dt><dd>{% if order.BuyerPhone %}<a href="tel:{{ order.BuyerPhone }}">{{ order.BuyerPhone }}</a>{% else %}—{% endif %}</dd>
+                    <dt>Email</dt><dd>{% if order.BuyerEmail %}<a href="mailto:{{ order.BuyerEmail }}">{{ order.BuyerEmail }}</a>{% else %}—{% endif %}</dd>
+                    {{ row('GSTIN', order.BuyerGSTIN) }}
+                </dl>
+            </section>
+
+            <section class="gem-card">
+                <h2>{{ 'Consignee' if order.consignees|length == 1 else 'Consignees' }}</h2>
+                {% for consignee in order.consignees %}
+                <div class="gem-row">
+                    <h3>{{ consignee.Position }}. {{ consignee.ConsigneeName }}</h3>
+                    <dl class="gem-details">
+                        <dt>Address</dt><dd class="gem-pre">{{ consignee.Address }}{% for part in [consignee.City, consignee.District, consignee.StateName, consignee.PINCode] if part %}, {{ part }}{% endfor %}</dd>
+                        {{ row('Contact person', consignee.ContactPerson) }}
+                        <dt>Phone</dt><dd>{% if consignee.Phone %}<a href="tel:{{ consignee.Phone }}">{{ consignee.Phone }}</a>{% else %}—{% endif %}</dd>
+                        {{ row('Email', consignee.Email) }}
+                        {{ row('GSTIN', consignee.GSTIN) }}
+                        {{ row('Installation location', consignee.InstallationLocation) }}
+                    </dl>
+                </div>
+                {% endfor %}
+            </section>
+
+            <section class="gem-card">
+                <h2>Products</h2>
+                <p class="gem-muted">Unit prices include GST, as on the GeM order.{% if not order.tax_known %} The seller GSTIN (SELLER_GSTIN) is not configured, so CGST/SGST vs IGST cannot be worked out.{% endif %}</p>
+                <table class="gem-table gem-stack">
+                    <thead>
+                        <tr>
+                            <th scope="col">Product</th>
+                            {% if order.consignees|length > 1 %}<th scope="col">Consignee</th>{% endif %}
+                            <th scope="col" class="gem-num">Qty</th>
+                            <th scope="col" class="gem-num">Unit price</th>
+                            <th scope="col" class="gem-num">GST</th>
+                            <th scope="col" class="gem-num">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in order['items'] %}
+                        <tr>
+                            <td>
+                                {{ item.ProductName }}
+                                {% if item.Brand or item.Model %}<small>{{ [item.Brand, item.Model]|select|join(' · ') }}</small>{% endif %}
+                                {% if item.GemCatalogueID %}<small>GeM catalogue {{ item.GemCatalogueID }}</small>{% endif %}
+                                {% if item.ProductID %}<small>Sridevi product: <a href="{{ url_for('employee.product_details', product_id=item.ProductID) }}">{{ item.CatalogName }}</a>{% if not item.ProductActive %} (inactive){% endif %}</small>{% endif %}
+                                {% if item.Warranty %}<small>Warranty: {{ item.Warranty }}</small>{% endif %}
+                                {% if item.InstallationRequired %}<small>Installation required</small>{% endif %}
+                            </td>
+                            {% if order.consignees|length > 1 %}<td data-label="Consignee">{{ item.consignee.Position }}. {{ item.consignee.ConsigneeName }}</td>{% endif %}
+                            <td data-label="Qty" class="gem-num">{{ item.Quantity }}</td>
+                            <td data-label="Unit price" class="gem-num">{{ money(item.UnitPrice) }}</td>
+                            <td data-label="GST" class="gem-num">{{ money(item.cgst_amount + item.sgst_amount + item.igst_amount) }}<small>{{ item.gst_label }}%{% if item.tax_type == 'CGST_SGST' %} CGST+SGST{% elif item.tax_type == 'IGST' %} IGST{% endif %}</small></td>
+                            <td data-label="Total" class="gem-num">{{ money(item.line_total) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% if order.totals %}
+                <dl class="gem-details mt-3">
+                    {{ row('Value before GST', money(order.totals.taxable_total)) }}
+                    {% if order.tax_known %}
+                    {% if order.totals.cgst_total %}{{ row('CGST', money(order.totals.cgst_total)) }}{{ row('SGST', money(order.totals.sgst_total)) }}{% endif %}
+                    {% if order.totals.igst_total %}{{ row('IGST', money(order.totals.igst_total)) }}{% endif %}
+                    {% else %}
+                    {{ row('GST', money(order.totals.total_tax)) }}
+                    {% endif %}
+                    <dt><strong>Order value</strong></dt><dd><strong>{{ money(order.totals.grand_total) }}</strong></dd>
+                </dl>
+                {% endif %}
+            </section>
+        </div>
+
+        <div>
+            <section class="gem-card">
+                <h2>Status</h2>
+                {% if order.closed %}
+                {% if access.admin %}
+                <form method="POST" action="{{ url_for('gem.reopen_order', order_id=order.GemOrderID) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label for="reopen-status" class="form-label">Reopen at</label>
+                    <select id="reopen-status" name="status" class="form-select mb-3" required>
+                        {% for status in reopen_statuses %}<option value="{{ status }}"{% if status == 'Payment Received' %} selected{% endif %}>{{ status }}</option>{% endfor %}
+                    </select>
+                    <label for="reopen-reason" class="form-label">Reason <span class="gem-muted">(required)</span></label>
+                    <textarea id="reopen-reason" name="reason" rows="3" maxlength="1000" class="form-control mb-3" required></textarea>
+                    <button type="submit" class="btn btn-outline-primary">Reopen order</button>
+                </form>
+                {% else %}
+                <p class="mb-0 gem-muted">Closed orders can only be reopened by an admin.</p>
+                {% endif %}
+                {% elif next_statuses %}
+                <form method="POST" action="{{ url_for('gem.change_status', order_id=order.GemOrderID) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="current_status" value="{{ order.Status }}">
+                    <label for="new-status" class="form-label">Move to</label>
+                    <select id="new-status" name="status" class="form-select mb-3" required>
+                        {% set current_index = flow_names.index(order.Status) if order.Status in flow_names else -1 %}
+                        {% for status in next_statuses %}
+                        <option value="{{ status }}"{% if current_index >= 0 and current_index + 1 < flow_names|length and status == flow_names[current_index + 1] %} selected{% endif %}>{{ status }}</option>
+                        {% endfor %}
+                    </select>
+                    <label for="status-reason" class="form-label">Reason or comment</label>
+                    <textarea id="status-reason" name="reason" rows="3" maxlength="1000" class="form-control" aria-describedby="status-reason-hint"></textarea>
+                    <div class="form-text mb-3" id="status-reason-hint">Required when going back a step, or for On Hold, Dispute / Issue, Returned / Rejected and Cancelled.</div>
+                    <button type="submit" class="btn btn-primary">Change status</button>
+                </form>
+                {% else %}
+                <p class="mb-0 gem-muted">You cannot change this order's status. Ask an admin for the GeM area you need.</p>
+                {% endif %}
+            </section>
+
+            <section class="gem-card" id="notes">
+                <h2>Internal notes</h2>
+                <p class="gem-muted">Only people with GeM access see these. Notes cannot be edited or deleted.</p>
+                <form method="POST" action="{{ url_for('gem.add_note', order_id=order.GemOrderID) }}" class="mb-3">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label for="note-body" class="visually-hidden">New note</label>
+                    <textarea id="note-body" name="body" rows="3" maxlength="2000" class="form-control mb-2" placeholder="Add a note for the team" required></textarea>
+                    <button type="submit" class="btn btn-outline-primary">Add note</button>
+                </form>
+                {% if order.notes %}
+                <ul class="gem-timeline">
+                    {% for note in order.notes %}
+                    <li><div class="gem-pre">{{ note.Body }}</div><small>{{ note.PersonName }} · {{ when(note.CreatedAt) }}</small></li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="mb-0 gem-muted">No notes yet.</p>
+                {% endif %}
+            </section>
+
+            <section class="gem-card">
+                <h2>History</h2>
+                <ul class="gem-timeline">
+                    {% for entry in order.activity %}
+                    <li>
+                        {% if entry.ActivityType == 'created' %}<strong>Order added</strong> as {{ entry.NewStatus }}
+                        {% elif entry.ActivityType == 'status' %}<strong>{{ entry.OldStatus }} → {{ entry.NewStatus }}</strong>
+                        {% elif entry.ActivityType == 'reopened' %}<strong>Reopened</strong>: {{ entry.OldStatus }} → {{ entry.NewStatus }}
+                        {% else %}<strong>Order edited</strong>{% endif %}
+                        {% if entry.Detail %}<div class="gem-pre gem-muted">{{ entry.Detail }}</div>{% endif %}
+                        {% if entry.Reason %}<div class="gem-pre">Reason: {{ entry.Reason }}</div>{% endif %}
+                        <small>{{ entry.PersonName }} · {{ when(entry.CreatedAt) }}</small>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </section>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -61,6 +61,7 @@ Author  : Srikar
         <h2>Payment details</h2>
         <p class="vendors-muted">Only admins can see these.</p>
         <dl class="vendors-details">
+            {{ row('Bank name', vendor.bank_name) }}
             {{ row('Bank account number', vendor.bank_account) }}
             {{ row('IFSC', vendor.bank_ifsc) }}
             {{ row('UPI ID', vendor.upi_id) }}

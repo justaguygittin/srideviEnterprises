@@ -20,6 +20,12 @@ gsrikari_Sridevi_Enterprises
 - DepartmentImages
 - Employees
 - Enquiries
+- GemAccess
+- GemOrderActivity
+- GemOrderConsignees
+- GemOrderItems
+- GemOrderNotes
+- GemOrders
 - InvoiceItems
 - Invoices
 - ProductDetails
@@ -59,5 +65,7 @@ Never create a database from an export or a partial import.
 - ProductImages stores image paths.
 - StockHistory is employee-only. Extended in `009_alter_stockhistory_add_transaction_columns.sql` (v1.0 Sprint 5 foundation) with `TransactionType`, `QuantityChanged`, `ReferenceType`, `ReferenceID` - no new table, no rename, no existing columns/data touched.
 - Users manages authentication.
-- Vendors (`021_create_vendors.sql`) is the vendor list. `BankAccountNumber`, `BankIFSC` and `UPIID` are Admin-only; `services/vendor_service.py` never selects them for an Employee. `HasNoGSTIN = 1` means "not registered", while `GSTIN IS NULL` alone means "not entered yet".
+- GemAccess (`023_create_gemaccess.sql`) grants the GeM module to individual Employees, with optional areas `Purchase`, `Logistics`, `Service`, `Accounts`. No row = no GeM access. Admins never need a row. `Users.Role` is unchanged.
+- GemOrders and its children (`024_create_gemorders.sql`) hold GeM orders entered by hand. `OrderNumber` is UNIQUE (stored without spaces, upper case). `GemOrderItems.UnitPrice` includes GST, as GeM contracts state it; `GemOrderItems.ProductID` optionally links a line to `Catalog` (real FK). `GemOrderConsignees.ConsigneeState` is a GST state code. `GemOrderActivity` and `GemOrderNotes` are append-only: the application never updates or deletes them. Rollback: `database/rollback/023_024_gem_rollback.sql`.
+- Vendors (`021_create_vendors.sql`) is the vendor list; `022_alter_vendors_add_bankname.sql` adds `BankName`. `BankName`, `BankAccountNumber`, `BankIFSC` and `UPIID` are Admin-only; `services/vendor_service.py` never selects them for an Employee. `HasNoGSTIN = 1` means "not registered", while `GSTIN IS NULL` alone means "not entered yet".
 - `012_add_performance_indexes.sql` (v1.1 Sprint 12) adds indexes on `Catalog.Department`/`category`/`brand` and `ProductImages`/`ProductDetails.ProductID` - purely additive, no column/table change.

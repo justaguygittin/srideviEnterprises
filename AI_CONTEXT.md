@@ -1076,6 +1076,8 @@ Refinement used by Edit Product (`services/product_service.py:update_product`) a
 
 Three user roles exist: Customer, Employee, Admin. No additional roles should be introduced unless explicitly approved.
 
+Approved exception (Dec 2026): GeM access is a per-employee grant on top of the Employee role, not a new role - see "GeM Orders" below.
+
 ### Customer Permissions
 
 Customers can: Browse website, View products, View product details, Search products, Submit enquiries.
@@ -1157,14 +1159,29 @@ Supersedes every earlier description in this file of the portal's horizontal nav
 
 ## Vendor List
 
-Vendor Management stage 1. Code: `routes/vendors.py`, `services/vendor_service.py`, `services/vendor_import_service.py`, `templates/employee/vendor*.html`, `templates/admin/vendor_import.html`, `static/css/vendors.css`, tests `tests/test_vendors.py`. Migration 021; rollback `database/rollback/021_vendors_rollback.sql`.
+Vendor Management stage 1. Code: `routes/vendors.py`, `services/vendor_service.py`, `services/vendor_import_service.py`, `templates/employee/vendor*.html`, `templates/admin/vendor_import.html`, `static/css/vendors.css`, tests `tests/test_vendors.py`. Migrations 021 and 022 (`BankName`); rollbacks `021_vendors_rollback.sql`, `022_vendors_bankname_rollback.sql`.
 
-- **Permissions**: Admins and Employees can view, add and edit vendors. Bank account, IFSC and UPI ID, and the Excel import, are Admin only. `vendor_service` functions take `include_payment`; without it those columns are never selected, validated or updated, so an Employee's save cannot reveal or erase them.
+- **Permissions**: Admins and Employees can view, add and edit vendors. Bank name, account, IFSC and UPI ID, and the Excel import, are Admin only. `vendor_service` functions take `include_payment`; without it those columns are never selected, validated or updated, so an Employee's save cannot reveal or erase them.
 - **Required**: name and phone only. Other missing details are listed as missing (payment details only to Admins). "No GSTIN" (`HasNoGSTIN`) counts as complete.
+- **Bank name** is free text; `vendor_service.BANK_NAMES` only feeds the form's suggestions, so banks not listed are accepted.
 - **Duplicates**: same GSTIN, or same name and phone, is refused.
 - **Import** (`.xlsx`, 2 MB, 1000 vendors, first sheet): read in memory, never stored. Adds only; duplicates and invalid rows are skipped and reported by row number; the rest save in one transaction. Numeric account numbers over 15 digits are refused because Excel alters them.
 - **No delete** exists yet, by design: vendor bills will reference vendors.
 - **Later stages, not built**: vendor bills with stock, payments, reports.
+
+## GeM Orders
+
+GeM module stage 1, built from the client's GeM requirements questionnaire (Dec 2026). Code: `routes/gem.py`, `services/gem_access_service.py`, `services/gem_order_service.py`, `templates/employee/gem_order*.html`, `templates/employee/gem_orders.html`, `templates/admin/gem_access.html`, `static/css/gem.css`, tests `tests/test_gem.py`. Migrations 023 (`GemAccess`) and 024 (orders); rollback `023_024_gem_rollback.sql`.
+
+- **No GeM portal integration.** The business has no official GeM API credentials or documentation, and the client ruled out scraping and automated logins. Orders are typed in from the GeM contract. `GemOrders.Source` is `'Manual'`; an official API import would add another value, and `OrderNumber` being UNIQUE is what will stop a synchronised order from duplicating a typed one. Do not build an API settings page or sync log until real API access exists (no placeholder pages).
+- **Access (approved exception to "no additional roles")**: roles stay Customer/Employee/Admin. An Admin grants GeM to individual Employees on `/admin/gem-access`, plus any of four areas: Purchase, Logistics, Service, Accounts. Without a `GemAccess` row an Employee gets 403 on every GeM URL and sees no menu link. Admins always have everything. Access is read from the database on every request (`gem_access_service.current_access()`, cached on `flask.g` only), so revoking takes effect immediately. Designation is still never used for authorisation.
+- **Statuses** (`gem_order_service.FLOW` + `EXCEPTIONS`, 25 in all, stored as text): each belongs to an area, and moving an order *into* a status needs that area. Order steps and On Hold / Dispute: anyone with GeM access. Procurement steps: Purchase. Dispatch to Delivered, and Returned / Rejected: Logistics. Installation and acceptance: Service. Invoice and payment steps: Accounts. Completed / Closed and Cancelled: Admin only. Any open status can be chosen (steps can be skipped); a reason is required to go back along the normal path or into any exception status. The form posts the status it was opened with, and a change is refused if the order moved since.
+- **Closed orders** (Completed / Closed, Cancelled) are read-only: no edit, no status change. Only an Admin can reopen one, to a chosen step, with a reason. Notes can still be added.
+- **History**: `GemOrderActivity` gets one row per create, edit (with a field-by-field "old → new" summary), status change and reopen, written in the same transaction as the change, with user and IP. It and `GemOrderNotes` are append-only; there is no edit or delete anywhere. Times are UTC.
+- **Edits** refuse to save if `UpdatedAt` changed since the form was opened (someone else saved, or changed the status). Consignees and items are replaced as a whole on save - fine now because nothing references them; **the stage that links invoices, dispatches or stock to order items must switch this to in-place updates first.**
+- **Prices**: `UnitPrice` is per unit including GST, as GeM contracts show it. Totals reuse `gst_service.calculate_line_item()` (GST-inclusive), with CGST+SGST when a line's consignee is in the seller's state (`SELLER_GSTIN`) and IGST otherwise. Order values are visible to everyone with GeM access: they are the government buyer's contract prices, which the GeM team needs to check the order. Purchase cost and margin are not stored yet; when they are (a later stage), show them only to the Accounts area and Admins, in line with Business Rules below.
+- **Catalog link**: a line may name an active Sridevi product (datalist; the server reads the trailing `[#id]` and re-checks it is active). Inactive products cannot be picked for new lines; existing lines keep showing theirs, marked inactive.
+- **Planned next stages (not built)**: documents with versions, bids (L1/L2/L3, bid-to-order), invoices and payments from an order (partial invoicing, no over-billing), stock reservation through `StockHistory` (`ReferenceType = 'GemOrder'`), GeM product / OEM / MAF records with expiry, dashboard, alerts and reports, Excel import of historical orders, Admin-configurable statuses.
 
 ## Business Rules
 

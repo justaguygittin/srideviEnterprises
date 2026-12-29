@@ -17,14 +17,15 @@ Author  : Srikar
 <link rel="stylesheet" href="{{ url_for('static', filename='css/vendors.css') }}">
 {% endblock %}
 
-{% macro field(name, label, type='text', maximum=100, required=false, wide=false, hint='', rows=0) %}
+{% macro field(name, label, type='text', maximum=100, required=false, wide=false, hint='', rows=0, suggestions=()) %}
 <div{% if wide %} class="vendors-form-wide"{% endif %}>
     <label for="{{ name }}" class="form-label">{{ label }}{% if required %} <span class="vendors-muted">(required)</span>{% endif %}</label>
     {% set described = ([name ~ '-hint'] if hint else []) + ([name ~ '-error'] if errors[name] else []) %}
     {% if rows %}
     <textarea id="{{ name }}" name="{{ name }}" rows="{{ rows }}" maxlength="{{ maximum }}" class="form-control{% if errors[name] %} is-invalid{% endif %}"{% if described %} aria-describedby="{{ described|join(' ') }}"{% endif %}>{{ form_data[name] or '' }}</textarea>
     {% else %}
-    <input type="{{ type }}" id="{{ name }}" name="{{ name }}" maxlength="{{ maximum }}" value="{{ form_data[name] or '' }}" autocomplete="off" class="form-control{% if errors[name] %} is-invalid{% endif %}"{% if required %} required{% endif %}{% if described %} aria-describedby="{{ described|join(' ') }}"{% endif %}>
+    <input type="{{ type }}" id="{{ name }}" name="{{ name }}" maxlength="{{ maximum }}" value="{{ form_data[name] or '' }}" autocomplete="off"{% if suggestions %} list="{{ name }}-list"{% endif %} class="form-control{% if errors[name] %} is-invalid{% endif %}"{% if required %} required{% endif %}{% if described %} aria-describedby="{{ described|join(' ') }}"{% endif %}>
+    {% if suggestions %}<datalist id="{{ name }}-list">{% for item in suggestions %}<option value="{{ item }}"></option>{% endfor %}</datalist>{% endif %}
     {% endif %}
     {% if hint %}<div class="form-text" id="{{ name }}-hint">{{ hint }}</div>{% endif %}
     {% if errors[name] %}<div class="invalid-feedback d-block" id="{{ name }}-error">{{ errors[name] }}</div>{% endif %}
@@ -79,6 +80,7 @@ Author  : Srikar
             <h2>Payment details</h2>
             <p class="vendors-muted">Only admins can see these.</p>
             <div class="vendors-form-grid">
+                {{ field('bank_name', 'Bank name', hint='Start typing to pick a bank, or type any other name', suggestions=bank_names) }}
                 {{ field('bank_account', 'Bank account number', maximum=25) }}
                 {{ field('bank_ifsc', 'IFSC', maximum=15) }}
                 {{ field('upi_id', 'UPI ID') }}

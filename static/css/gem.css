@@ -1,0 +1,342 @@
+/*
+=========================================================
+Project : Sridevi Enterprises
+File    : gem.css
+Purpose : GeM module pages (orders list, order details, order form,
+          Admin GeM access). Every rule is under .gem so nothing leaks
+          into other portal pages.
+
+Author  : Srikar
+=========================================================
+*/
+
+.gem {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 1.75rem 2.25rem 2.5rem;
+    color: #1B2433;
+}
+
+.gem h1 {
+    margin: 0;
+    font: 600 1.6rem/1.3 'Poppins', sans-serif;
+    overflow-wrap: anywhere;
+}
+
+.gem h2 {
+    margin: 0 0 1rem;
+    font: 600 1.1rem/1.4 'Poppins', sans-serif;
+}
+
+.gem h3 {
+    margin: 0 0 0.75rem;
+    font: 600 1rem/1.4 'Poppins', sans-serif;
+}
+
+.gem-muted {
+    color: #55606F;
+}
+
+.gem-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    margin-bottom: 1.25rem;
+}
+
+.gem-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+}
+
+.gem .btn {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.gem .btn-sm {
+    min-height: 36px;
+}
+
+.gem .btn-primary {
+    --bs-btn-bg: #1E4FA3;
+    --bs-btn-border-color: #1E4FA3;
+    --bs-btn-hover-bg: #173F85;
+    --bs-btn-hover-border-color: #173F85;
+}
+
+.gem-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    color: #1E4FA3;
+    text-decoration: none;
+}
+
+.gem-card {
+    margin-bottom: 1.25rem;
+    padding: 1.25rem 1.5rem;
+    border: 1px solid #DDE3EC;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.gem-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.gem-filter input[type="search"] {
+    flex: 1 1 260px;
+}
+
+.gem-filter select {
+    flex: 0 1 240px;
+}
+
+.gem-table {
+    width: 100%;
+    margin: 0;
+}
+
+.gem-table th {
+    color: #55606F;
+    font-weight: 500;
+}
+
+.gem-table th,
+.gem-table td {
+    padding: 0.75rem 0.75rem 0.75rem 0;
+    border-bottom: 1px solid #DDE3EC;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.gem-table tr:last-child td {
+    border-bottom: 0;
+}
+
+.gem-table a {
+    color: #1E4FA3;
+    font-weight: 500;
+}
+
+.gem-table small {
+    display: block;
+    color: #55606F;
+    font-size: 0.875rem;
+}
+
+.gem-num {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.gem-nowrap {
+    white-space: nowrap;
+}
+
+.gem-status {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: #E8EEF8;
+    color: #173F85;
+    font-size: 0.875rem;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.gem-status-closed {
+    background: #E6F4EA;
+    color: #1E6B34;
+}
+
+.gem-status-exception {
+    background: #FDF1E1;
+    color: #8A5A00;
+}
+
+.gem-due-overdue {
+    color: #B42318;
+    font-weight: 600;
+}
+
+.gem-due-soon {
+    color: #8A5A00;
+    font-weight: 500;
+}
+
+.gem-details {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    margin: 0;
+}
+
+.gem-details dt,
+.gem-details dd {
+    margin: 0;
+    padding: 0.55rem 0;
+    border-top: 1px solid #DDE3EC;
+    overflow-wrap: anywhere;
+}
+
+.gem-details dt {
+    color: #55606F;
+    font-weight: 400;
+}
+
+.gem-details dt:first-of-type,
+.gem-details dd:first-of-type {
+    border-top: 0;
+}
+
+.gem-two {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.gem-form-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem 1.25rem;
+}
+
+.gem-form-wide {
+    grid-column: 1 / -1;
+}
+
+.gem-row {
+    position: relative;
+    margin-bottom: 1rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid #DDE3EC;
+    border-radius: 10px;
+    background: #F7F9FC;
+}
+
+.gem-row-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.gem-timeline {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.gem-timeline li {
+    padding: 0.7rem 0;
+    border-top: 1px solid #DDE3EC;
+}
+
+.gem-timeline li:first-child {
+    border-top: 0;
+}
+
+.gem-timeline small {
+    display: block;
+    color: #55606F;
+}
+
+.gem-pre {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.gem-pages {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+}
+
+.gem-totals td {
+    font-weight: 600;
+}
+
+@media (max-width: 1100px) {
+    .gem-two {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .gem-form-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 768px) {
+    .gem {
+        padding: 1.25rem 1rem 1.75rem;
+    }
+
+    .gem-card {
+        padding: 1rem;
+    }
+
+    .gem-form-grid,
+    .gem-details {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .gem-details dt {
+        padding-bottom: 0;
+    }
+
+    .gem-details dd {
+        padding-top: 0.1rem;
+        border-top: 0;
+    }
+}
+
+/* Tables become stacked cards when their columns no longer fit. */
+@media (max-width: 1000px) {
+    .gem-stack thead {
+        display: none;
+    }
+
+    .gem-stack tr,
+    .gem-stack td {
+        display: block;
+    }
+
+    .gem-stack tr {
+        padding: 0.75rem 0;
+        border-bottom: 1px solid #DDE3EC;
+    }
+
+    .gem-stack tr:last-child {
+        border-bottom: 0;
+    }
+
+    .gem-stack td {
+        padding: 0.15rem 0;
+        border: 0;
+        text-align: left;
+    }
+
+    .gem-stack td[data-label]::before {
+        content: attr(data-label) ": ";
+        color: #55606F;
+    }
+
+    .gem-stack td:empty {
+        display: none;
+    }
+}

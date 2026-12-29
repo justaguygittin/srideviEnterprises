@@ -50,3 +50,10 @@ static/uploads/
 # Build
 dist/
 build/
+
+# Private business data - the repository is public. Kept on disk only.
+# Product price/GST/stock exports (input and output of
+# scripts/categorize_catalog.py) and planning documents.
+scripts/Catalog.csv
+scripts/Catalog_with_departments.csv
+Vendor_Management_Questionnaire.docx

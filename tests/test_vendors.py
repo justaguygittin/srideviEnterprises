@@ -38,6 +38,7 @@ PREFIX = "vendtest_"
 GSTIN = "37ABCDE1234F1Z5"
 ACCOUNT = "000123456789"
 IFSC = "TEST0001234"
+BANK = "Vendtest Co-operative Bank"
 UPI = "vendtest@examplebank"
 
 
@@ -108,7 +109,7 @@ class VendorTests(unittest.TestCase):
 
     def _full(self, **changes):
         return {"alt_phone": "9876500000", "contact_person": "A Person", "email": "a@example.test",
-                "gstin": GSTIN, "address": "1 Test Street", "supplies": "Fans", "bank_account": ACCOUNT,
+                "gstin": GSTIN, "address": "1 Test Street", "supplies": "Fans", "bank_name": BANK, "bank_account": ACCOUNT,
                 "bank_ifsc": IFSC, "upi_id": UPI, **changes}
 
     # -- access ----------------------------------------------------------
@@ -145,22 +146,23 @@ class VendorTests(unittest.TestCase):
 
         for path in ("/employee/vendors", base, base + "/edit"):
             html = self.employee.get(path).get_data(as_text=True)
-            for secret in (ACCOUNT, IFSC, UPI, "bank_account", "Payment details"):
+            for secret in (ACCOUNT, IFSC, UPI, BANK, "bank_account", "bank_name", "State Bank of India", "Payment details"):
                 self.assertNotIn(secret, html, path)
 
         response = self.employee.post(base + "/edit", data={
             "csrf_token": "test-csrf", "vendor_name": "Vendtest Renamed", "phone": "9876543211",
-            "bank_account": "999999999999", "bank_ifsc": "EVIL0000000", "upi_id": "",
+            "bank_name": "Evil Bank", "bank_account": "999999999999", "bank_ifsc": "EVIL0000000", "upi_id": "",
         })
         self.assertEqual(response.status_code, 302)
         after = self._row("Vendtest Renamed")
         self.assertEqual(after["UpdatedBy"], self.user_ids["Employee"])
-        for column in ("BankAccountNumber", "BankIFSC", "UPIID"):
+        for column in ("BankName", "BankAccountNumber", "BankIFSC", "UPIID"):
             self.assertEqual(after[column], before[column])
 
     def test_employee_add_ignores_payment_fields(self):
-        self._add(self.employee, bank_account=ACCOUNT, bank_ifsc=IFSC, upi_id=UPI)
+        self._add(self.employee, bank_name=BANK, bank_account=ACCOUNT, bank_ifsc=IFSC, upi_id=UPI)
         row = self._row()
+        self.assertIsNone(row["BankName"])
         self.assertIsNone(row["BankAccountNumber"])
         self.assertIsNone(row["BankIFSC"])
         self.assertIsNone(row["UPIID"])
@@ -170,6 +172,18 @@ class VendorTests(unittest.TestCase):
         html = self.admin.get(f"/employee/vendors/{self._row()['VendorID']}").get_data(as_text=True)
         self.assertIn(ACCOUNT, html)
         self.assertIn(UPI, html)
+        self.assertIn(BANK, html)
+
+    def test_bank_name_is_suggested_and_optional(self):
+        html = self.admin.get("/employee/vendors/add").get_data(as_text=True)
+        self.assertIn('list="bank_name-list"', html)
+        self.assertIn('<option value="State Bank of India">', html)
+        self._add(self.admin, **self._full(bank_name=""))
+        vendor_id = self._row()["VendorID"]
+        self.assertIn("Still missing", self.admin.get(f"/employee/vendors/{vendor_id}").get_data(as_text=True))
+        self.assertNotIn("Still missing", self.employee.get(f"/employee/vendors/{vendor_id}").get_data(as_text=True))
+        _, errors = validate_vendor({"vendor_name": "A", "phone": "9876543210", "bank_name": "B" * 101}, True)
+        self.assertEqual(set(errors), {"bank_name"})
 
     # -- form ------------------------------------------------------------
 
@@ -253,8 +267,8 @@ class VendorTests(unittest.TestCase):
     def test_import_adds_good_rows_and_reports_the_rest(self):
         content = _workbook(
             ["My vendor sheet"],
-            ["Supplier Name", "Mobile No.", "GST No", "Account Number", "IFSC Code"],
-            ["Vendtest One", 9876543210, GSTIN, 123456789012.0, IFSC],
+            ["Supplier Name", "Mobile No.", "GST No", "Account Number", "IFSC Code", "Name of Bank"],
+            ["Vendtest One", 9876543210, GSTIN, 123456789012.0, IFSC, BANK],
             ["Vendtest Two", "+91 90000 00002", "No GSTIN", None, None],
             [None, None, None, None, None],
             ["Vendtest Bad", "12", None, None, None],
@@ -268,6 +282,7 @@ class VendorTests(unittest.TestCase):
             self.assertIn(f"<td>{row_number}</td>", html)
         one, two = self._row("Vendtest One"), self._row("Vendtest Two")
         self.assertEqual((one["Phone"], one["GSTIN"], one["BankAccountNumber"]), ("9876543210", GSTIN, "123456789012"))
+        self.assertEqual(one["BankName"], BANK)
         self.assertEqual((two["Phone"], two["HasNoGSTIN"]), ("9000000002", 1))
         self.assertIsNone(self._row("Vendtest Long"))
 

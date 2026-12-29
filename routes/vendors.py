@@ -134,7 +134,10 @@ def _vendor_form(vendor):
                 flash(f'{form_data["vendor_name"]} was saved.', "success")
                 return redirect(url_for("vendors.vendor_details", vendor_id=vendor_id))
 
-    return _render("employee/vendor_form.html", vendor=vendor, form_data=form_data, errors=errors)
+    return _render(
+        "employee/vendor_form.html", vendor=vendor, form_data=form_data, errors=errors,
+        bank_names=vendor_service.BANK_NAMES,
+    )
 
 
 @vendors_bp.route("/employee/vendors/import", methods=["GET", "POST"])

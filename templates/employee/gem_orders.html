@@ -1,0 +1,105 @@
+{#
+=========================================================
+Project : Sridevi Enterprises
+File    : gem_orders.html
+Purpose : GeM order list with search, status, "mine" and overdue filters.
+
+Author  : Srikar
+=========================================================
+#}
+{% extends "layout/portal.html" %}
+
+{% block title %}
+GeM orders - Employee Portal - Sridevi Enterprises
+{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gem.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="gem">
+    <div class="gem-head">
+        <div>
+            <h1>GeM orders</h1>
+            <span class="gem-muted">{{ total_orders }} {{ 'order' if total_orders == 1 else 'orders' }}</span>
+        </div>
+        <div class="gem-buttons">
+            <a href="{{ url_for('gem.add_order') }}" class="btn btn-primary"><i class="fas fa-plus" aria-hidden="true"></i>Add GeM order</a>
+        </div>
+    </div>
+
+    <form method="GET" action="{{ url_for('gem.order_list') }}" class="gem-card gem-filter" role="search">
+        <input type="search" name="search" value="{{ filters.search }}" class="form-control" placeholder="Order, contract or bid number, buyer, consignee or product" aria-label="Search GeM orders">
+        <select name="status" class="form-select" aria-label="Status">
+            <option value="open"{% if filters.status == 'open' %} selected{% endif %}>Open orders</option>
+            <option value="all"{% if filters.status == 'all' %} selected{% endif %}>All orders</option>
+            {% for status in statuses %}
+            <option value="{{ status }}"{% if filters.status == status %} selected{% endif %}>{{ status }}</option>
+            {% endfor %}
+        </select>
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="assigned" value="me" id="filter-mine"{% if query.assigned %} checked{% endif %}>
+            <label class="form-check-label" for="filter-mine">Assigned to me</label>
+        </div>
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="overdue" value="1" id="filter-overdue"{% if filters.overdue %} checked{% endif %}>
+            <label class="form-check-label" for="filter-overdue">Delivery overdue</label>
+        </div>
+        <button type="submit" class="btn btn-primary">Search</button>
+        {% if filters.search or filters.status != 'open' or query.assigned or filters.overdue %}
+        <a href="{{ url_for('gem.order_list') }}" class="btn btn-outline-secondary">Clear</a>
+        {% endif %}
+    </form>
+
+    <div class="gem-card">
+        {% if orders %}
+        <table class="gem-table gem-stack">
+            <thead>
+                <tr>
+                    <th scope="col">GeM order</th>
+                    <th scope="col">Buyer</th>
+                    <th scope="col">Order date</th>
+                    <th scope="col">Delivery due</th>
+                    <th scope="col" class="gem-num">Value (incl. GST)</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Assigned to</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for order in orders %}
+                <tr>
+                    <td><a href="{{ url_for('gem.order_details', order_id=order.GemOrderID) }}">{{ order.OrderNumber }}</a><small>{{ order.ItemCount }} {{ 'product line' if order.ItemCount == 1 else 'product lines' }}</small></td>
+                    <td>{{ order.BuyerName }}{% if order.BuyerOrganisation %}<small>{{ order.BuyerOrganisation }}</small>{% endif %}</td>
+                    <td data-label="Order date" class="gem-nowrap">{{ order.OrderDate.strftime('%d %b %Y') }}</td>
+                    <td data-label="Delivery due" class="gem-nowrap">
+                        {% if order.DeliveryDueDate %}
+                        <span class="{% if order.due %}gem-due-{{ order.due }}{% endif %}">{{ order.DeliveryDueDate.strftime('%d %b %Y') }}</span>
+                        {% if order.due == 'overdue' %}<small class="gem-due-overdue">Overdue</small>{% elif order.due == 'soon' %}<small class="gem-due-soon">Due within 7 days</small>{% endif %}
+                        {% endif %}
+                    </td>
+                    <td data-label="Value" class="gem-num">₹{{ '{:,.2f}'.format(order.OrderValue) }}</td>
+                    <td><span class="gem-status{% if order.Status in ('Completed / Closed', 'Cancelled') %} gem-status-closed{% elif order.Status in ('On Hold', 'Dispute / Issue', 'Returned / Rejected') %} gem-status-exception{% endif %}">{{ order.Status }}</span></td>
+                    <td data-label="Assigned to">{{ order.AssignedName or '' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% elif filters.search or filters.status != 'open' or query.assigned or filters.overdue %}
+        <p class="mb-0">No GeM orders match. Try a shorter search, or clear the filters.</p>
+        {% else %}
+        <p class="mb-0">No open GeM orders. When an order arrives on the GeM portal, add it here.</p>
+        {% endif %}
+    </div>
+
+    {% if total_pages > 1 %}
+    <nav class="gem-pages" aria-label="GeM order pages">
+        {% if page > 1 %}<a class="btn btn-outline-secondary" href="{{ url_for('gem.order_list', page=page-1, **query) }}">Previous</a>{% endif %}
+        {% for number in range(start_page, end_page + 1) %}
+        <a class="btn {{ 'btn-primary' if number == page else 'btn-outline-secondary' }}"{% if number == page %} aria-current="page"{% endif %} href="{{ url_for('gem.order_list', page=number, **query) }}">{{ number }}</a>
+        {% endfor %}
+        {% if page < total_pages %}<a class="btn btn-outline-secondary" href="{{ url_for('gem.order_list', page=page+1, **query) }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

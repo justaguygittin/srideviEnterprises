@@ -63,14 +63,14 @@ back to whatever the server has, which on HostyCare prints as empty boxes.
    grant that user all privileges on the database.
 2. Open **phpMyAdmin**, select the new database, and import **every** file in
    `database/schema/` **in numeric order**, from `001_create_catalog.sql` through
-   `021_create_vendors.sql`, using phpMyAdmin's Import tab, or run them
+   `024_create_gemorders.sql`, using phpMyAdmin's Import tab, or run them
    via the phpMyAdmin SQL tab one at a time in order.
 
    Import the whole directory — do not stop at any particular file. Order is not
    optional: `003` adds a foreign key to `Users`, `009` adds one to `Employees` and
    alters the table `008` creates, `011` alters the table `001` creates, and `012`
    indexes columns that `001`, `006`, and `007` create; `018` alters the table `013`
-   creates and `019` reads it. The directory currently contains these 21 files
+   creates and `019` reads it; `024` adds foreign keys to `Users` and `Catalog`. The directory currently contains these 24 files
    (`database/rollback/` is **not** part of an install — never import it):
 
    | File | Creates / changes |
@@ -96,11 +96,23 @@ back to whatever the server has, which on HostyCare prints as empty boxes.
    | `019_create_invoicenumbersequence.sql` | `InvoiceNumberSequence` — one-row invoice number sequence, seeded from `MAX(InvoiceNumber) + 1` |
    | `020_create_invoicenumberaudit.sql` | `InvoiceNumberAudit` — Admin changes to the next invoice number (FK → `Users`) |
    | `021_create_vendors.sql` | `Vendors` — vendor list, with Admin-only bank details (FK → `Users`) |
+   | `022_alter_vendors_add_bankname.sql` | Adds `Vendors.BankName` |
+   | `023_create_gemaccess.sql` | `GemAccess` — which employees may use the GeM module, and its areas (FK → `Users`) |
+   | `024_create_gemorders.sql` | `GemOrders`, `GemOrderConsignees`, `GemOrderItems`, `GemOrderActivity`, `GemOrderNotes` — GeM orders (FK → `Users`, `Catalog`) |
 
    **Upgrading an existing site to the vendor list:** back up the database, import
-   `021_create_vendors.sql`, run `pip install -r requirements.txt` (new dependency
+   `021_create_vendors.sql` then `022_alter_vendors_add_bankname.sql` (skip `021` if
+   already imported), run `pip install -r requirements.txt` (new dependency
    `openpyxl` — the application does not start without it), deploy the code, then
-   restart. To undo: `database/rollback/021_vendors_rollback.sql` (deletes all vendors).
+   restart. To undo: `database/rollback/021_vendors_rollback.sql` (deletes all vendors),
+   or `022_vendors_bankname_rollback.sql` for the bank name alone.
+
+   **Upgrading an existing site to GeM orders:** back up the database, import
+   `023_create_gemaccess.sql` then `024_create_gemorders.sql`, deploy the code, then
+   restart. No new dependency or `.env` key. Nobody but Admins sees the GeM module
+   until an Admin ticks employees on **GeM access** (`/admin/gem-access`). To undo:
+   `database/rollback/023_024_gem_rollback.sql` (deletes every GeM order and all GeM
+   access).
 
    `018`–`020` use MariaDB syntax (`ADD COLUMN IF NOT EXISTS`, enforced `CHECK`):
    confirm `SELECT VERSION();` reports MariaDB 10.2 or later. Without them, invoices
@@ -129,11 +141,13 @@ back to whatever the server has, which on HostyCare prints as empty boxes.
 3. **Verify the import** before continuing. In phpMyAdmin's SQL tab:
 
    ```sql
-   SHOW TABLES;                  -- expect 15: AuthThrottle, Catalog, Customers,
-                                 -- DepartmentImages, Employees, Enquiries, InvoiceItems,
+   SHOW TABLES;                  -- expect 22: AuthThrottle, Catalog, Customers,
+                                 -- DepartmentImages, Employees, Enquiries, GemAccess,
+                                 -- GemOrderActivity, GemOrderConsignees, GemOrderItems,
+                                 -- GemOrderNotes, GemOrders, InvoiceItems,
                                  -- InvoiceNumberAudit, InvoiceNumberSequence, Invoices,
                                  -- PasswordResetTokens, ProductDetails, ProductImages,
-                                 -- StockHistory, Users
+                                 -- StockHistory, Users, Vendors
    SHOW COLUMNS FROM Users;      -- must include SessionEpoch (015)
    SHOW COLUMNS FROM Invoices;   -- must include InvoiceNumber (018)
    SELECT * FROM InvoiceNumberSequence; -- exactly one row; NextNumber 1 on a fresh import (019)

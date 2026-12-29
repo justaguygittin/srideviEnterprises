@@ -1,0 +1,102 @@
+{#
+=========================================================
+Project : Sridevi Enterprises
+File    : gem_access.html
+Purpose : Admin: choose which employees can use the GeM module, and which
+          GeM areas (Purchase, Logistics, Service, Accounts) each has.
+          One form per employee, so saving one row never touches another.
+
+Author  : Srikar
+=========================================================
+#}
+{% extends "layout/portal.html" %}
+
+{% block title %}
+GeM access - Admin - Sridevi Enterprises
+{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gem.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="gem">
+    <div class="gem-head">
+        <div>
+            <h1>GeM access</h1>
+            <span class="gem-muted">Employees see the GeM module only when you allow it here. Admins always have full access.</span>
+        </div>
+    </div>
+
+    <section class="gem-card">
+        <h2>What each area allows</h2>
+        <dl class="gem-details">
+            <dt>GeM access</dt><dd>See and add GeM orders, edit open orders, add notes, and move orders through the order steps (New Order to Order Confirmed, On Hold, Dispute / Issue).</dd>
+            {% for key, (column, label, allows) in areas.items() %}
+            <dt>{{ label }}</dt><dd>{{ allows }}{% if key == 'logistics' %}, and Returned / Rejected{% endif %}.</dd>
+            {% endfor %}
+            <dt>Admins only</dt><dd>Completed / Closed, Cancelled, reopening a closed order, and this page.</dd>
+        </dl>
+    </section>
+
+    <section class="gem-card">
+        {% if accounts %}
+        <table class="gem-table gem-stack">
+            <thead>
+                <tr>
+                    <th scope="col">Employee</th>
+                    <th scope="col">GeM access</th>
+                    {% for key, (column, label, allows) in areas.items() %}<th scope="col">{{ label }}</th>{% endfor %}
+                    <th scope="col"><span class="visually-hidden">Save</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for account in accounts %}
+                {% set form_id = 'gem-access-' ~ account.UserID %}
+                <tr>
+                    <td>{{ account.Name or account.Username }}<small>{{ account.Username }}{% if account.Designation %} · {{ account.Designation }}{% endif %}</small></td>
+                    <td>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" form="{{ form_id }}" name="enabled" value="1" id="{{ form_id }}-enabled"{% if account.HasAccess %} checked{% endif %} data-gem-enabled>
+                            <label class="form-check-label" for="{{ form_id }}-enabled">GeM access</label>
+                        </div>
+                    </td>
+                    {% for key, (column, label, allows) in areas.items() %}
+                    <td>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" form="{{ form_id }}" name="{{ key }}" value="1" id="{{ form_id }}-{{ key }}"{% if account.areas[key] %} checked{% endif %}{% if not account.HasAccess %} disabled{% endif %} data-gem-area>
+                            <label class="form-check-label" for="{{ form_id }}-{{ key }}">{{ label }}</label>
+                        </div>
+                    </td>
+                    {% endfor %}
+                    <td>
+                        <form method="POST" id="{{ form_id }}" action="{{ url_for('gem.manage_access') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="user_id" value="{{ account.UserID }}">
+                            <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="mb-0">There are no employee accounts yet. Add one from Employees.</p>
+        {% endif %}
+    </section>
+</div>
+
+<script>
+(function () {
+    "use strict";
+    // Areas only mean something with GeM access, so grey them out without it.
+    document.querySelectorAll("[data-gem-enabled]").forEach(function (box) {
+        box.addEventListener("change", function () {
+            box.closest("tr").querySelectorAll("[data-gem-area]").forEach(function (area) {
+                area.disabled = !box.checked;
+            });
+        });
+    });
+})();
+</script>
+{% endblock %}

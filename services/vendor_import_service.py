@@ -50,6 +50,7 @@ _COLUMNS = {
     "has_no_gstin": ("No GSTIN (Yes)", ("nogstin", "nogst")),
     "address": ("Address", ()),
     "supplies": ("What they supply", ("supplies", "products", "brands", "items")),
+    "bank_name": ("Bank name", ("bank", "nameofbank")),
     "bank_account": ("Bank account number", ("bankaccount", "accountnumber", "accountno", "acno")),
     "bank_ifsc": ("IFSC", ("ifsccode", "bankifsc")),
     "upi_id": ("UPI ID", ("upi",)),

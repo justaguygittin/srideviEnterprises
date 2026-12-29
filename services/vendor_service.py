@@ -4,7 +4,7 @@ Project : Sridevi Enterprises
 File    : vendor_service.py
 Purpose : Vendor validation, listing and persistence.
 
-          Payment details (bank account, IFSC, UPI ID) are Admin-only.
+          Payment details (bank name, account, IFSC, UPI ID) are Admin-only.
           Every function that reads or writes them takes
           `include_payment`; without it those columns are never selected,
           validated or updated, so an Employee's save cannot see or erase
@@ -39,14 +39,27 @@ FIELDS = {
     "notes": ("Notes", "Notes", 1000),
 }
 PAYMENT_FIELDS = {
+    "bank_name": ("BankName", "Bank name", 100),
     "bank_account": ("BankAccountNumber", "Bank account number", 20),
     "bank_ifsc": ("BankIFSC", "IFSC", 11),
     "upi_id": ("UPIID", "UPI ID", 100),
 }
 
+# Suggestions for the vendor form. Any other bank name may be typed.
+BANK_NAMES = (
+    "Andhra Pradesh Grameena Bank", "AU Small Finance Bank", "Axis Bank", "Bandhan Bank", "Bank of Baroda",
+    "Bank of India", "Bank of Maharashtra", "Canara Bank", "Central Bank of India", "City Union Bank",
+    "CSB Bank", "DCB Bank", "Dhanlaxmi Bank", "Equitas Small Finance Bank", "ESAF Small Finance Bank",
+    "Federal Bank", "HDFC Bank", "ICICI Bank", "IDBI Bank", "IDFC FIRST Bank", "India Post Payments Bank",
+    "Indian Bank", "Indian Overseas Bank", "IndusInd Bank", "Jammu & Kashmir Bank", "Jana Small Finance Bank",
+    "Karnataka Bank", "Karur Vysya Bank", "Kotak Mahindra Bank", "Punjab & Sind Bank", "Punjab National Bank",
+    "RBL Bank", "South Indian Bank", "State Bank of India", "Tamilnad Mercantile Bank",
+    "Telangana Grameena Bank", "UCO Bank", "Ujjivan Small Finance Bank", "Union Bank of India", "YES Bank",
+)
+
 # Details that make a vendor "incomplete" when missing (Notes never does).
 _EXPECTED = ("alt_phone", "contact_person", "email", "gstin", "address", "supplies")
-_EXPECTED_PAYMENT = ("bank_account", "bank_ifsc", "upi_id")
+_EXPECTED_PAYMENT = ("bank_name", "bank_account", "bank_ifsc", "upi_id")
 
 _EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _PHONE_PATTERN = re.compile(r"^\+?\d{7,15}$")
