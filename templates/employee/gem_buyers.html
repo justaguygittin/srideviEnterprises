@@ -1,0 +1,96 @@
+{#
+=========================================================
+Project : Sridevi Enterprises
+File    : gem_buyers.html
+Purpose : GeM buyers register: buyers grouped across orders, with their
+          order count, open orders, value and last order date.
+
+Author  : Srikar
+=========================================================
+#}
+{% extends "layout/portal.html" %}
+
+{% block title %}
+GeM buyers - Employee Portal - Sridevi Enterprises
+{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gem.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="gem">
+    <div class="gem-head">
+        <div>
+            <h1>GeM buyers</h1>
+            <span class="gem-muted">{{ total_buyers }} {{ 'buyer' if total_buyers == 1 else 'buyers' }}. Orders are grouped by the buyer's official email.</span>
+        </div>
+        <div class="gem-buttons">
+            <a href="{{ url_for('gem.add_buyer') }}" class="btn btn-outline-primary"><i class="fas fa-plus" aria-hidden="true"></i>Add buyer</a>
+        </div>
+    </div>
+
+    <form method="GET" action="{{ url_for('gem.buyer_list') }}" class="gem-card gem-filter" role="search">
+        <input type="search" name="search" value="{{ filters.search }}" class="form-control" placeholder="Name, office, email or order number" aria-label="Search GeM buyers">
+        <select name="state" class="form-select" aria-label="State">
+            <option value="">All states</option>
+            {% for code, state in states %}<option value="{{ code }}"{% if filters.state == code %} selected{% endif %}>{{ state }}</option>{% endfor %}
+        </select>
+        <select name="sort" class="form-select" aria-label="Sort by">
+            <option value="recent"{% if filters.sort == 'recent' %} selected{% endif %}>Latest order first</option>
+            <option value="value"{% if filters.sort == 'value' %} selected{% endif %}>Highest value first</option>
+            <option value="orders"{% if filters.sort == 'orders' %} selected{% endif %}>Most orders first</option>
+            <option value="name"{% if filters.sort == 'name' %} selected{% endif %}>Name A-Z</option>
+        </select>
+        <button type="submit" class="btn btn-primary">Search</button>
+        {% if filters.search or filters.state or filters.sort != 'recent' %}
+        <a href="{{ url_for('gem.buyer_list') }}" class="btn btn-outline-secondary">Clear</a>
+        {% endif %}
+    </form>
+
+    <div class="gem-card">
+        {% if buyers %}
+        <table class="gem-table gem-stack">
+            <thead>
+                <tr>
+                    <th scope="col">Buyer</th>
+                    <th scope="col">Contact</th>
+                    <th scope="col">State</th>
+                    <th scope="col" class="gem-num">Orders</th>
+                    <th scope="col" class="gem-num">Value (incl. GST)</th>
+                    <th scope="col">Last order</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for buyer in buyers %}
+                <tr>
+                    <td><a href="{{ url_for('gem.buyer_details', buyer_id=buyer.BuyerID) }}">{{ buyer.BuyerName }}</a>
+                        {% set place = buyer.OfficeZone or buyer.Department or buyer.Organisation %}
+                        {% if place %}<small>{{ place }}</small>{% endif %}</td>
+                    <td data-label="Contact">{{ buyer.Email or '' }}{% if buyer.Phone %}<small>{{ buyer.Phone }}</small>{% endif %}</td>
+                    <td data-label="State">{{ buyer.StateName }}</td>
+                    <td data-label="Orders" class="gem-num">{{ buyer.OrderCount }}{% if buyer.OpenCount %}<small>{{ buyer.OpenCount }} open</small>{% endif %}</td>
+                    <td data-label="Value" class="gem-num">₹{{ '{:,.2f}'.format(buyer.TotalValue) }}</td>
+                    <td data-label="Last order" class="gem-nowrap">{{ buyer.LastOrderDate.strftime('%d %b %Y') if buyer.LastOrderDate else 'No orders yet' }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% elif filters.search or filters.state %}
+        <p class="mb-0">No buyers match. Try a shorter search, or clear the filters.</p>
+        {% else %}
+        <p class="mb-0">No buyers yet. Each GeM order you add puts its buyer here.</p>
+        {% endif %}
+    </div>
+
+    {% if total_pages > 1 %}
+    <nav class="gem-pages" aria-label="GeM buyer pages">
+        {% if page > 1 %}<a class="btn btn-outline-secondary" href="{{ url_for('gem.buyer_list', page=page-1, **query) }}">Previous</a>{% endif %}
+        {% for number in range(start_page, end_page + 1) %}
+        <a class="btn {{ 'btn-primary' if number == page else 'btn-outline-secondary' }}"{% if number == page %} aria-current="page"{% endif %} href="{{ url_for('gem.buyer_list', page=number, **query) }}">{{ number }}</a>
+        {% endfor %}
+        {% if page < total_pages %}<a class="btn btn-outline-secondary" href="{{ url_for('gem.buyer_list', page=page+1, **query) }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

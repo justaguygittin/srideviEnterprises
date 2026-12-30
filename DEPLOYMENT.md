@@ -63,14 +63,14 @@ back to whatever the server has, which on HostyCare prints as empty boxes.
    grant that user all privileges on the database.
 2. Open **phpMyAdmin**, select the new database, and import **every** file in
    `database/schema/` **in numeric order**, from `001_create_catalog.sql` through
-   `026_gem_contract_import.sql`, using phpMyAdmin's Import tab, or run them
+   `027_gem_buyers.sql`, using phpMyAdmin's Import tab, or run them
    via the phpMyAdmin SQL tab one at a time in order.
 
    Import the whole directory — do not stop at any particular file. Order is not
    optional: `003` adds a foreign key to `Users`, `009` adds one to `Employees` and
    alters the table `008` creates, `011` alters the table `001` creates, and `012`
    indexes columns that `001`, `006`, and `007` create; `018` alters the table `013`
-   creates and `019` reads it; `024` adds foreign keys to `Users` and `Catalog`; `025` adds them to `Vendors`, `Users` and `Catalog`; `026` alters the tables `024` creates. The directory currently contains these 26 files
+   creates and `019` reads it; `024` adds foreign keys to `Users` and `Catalog`; `025` adds them to `Vendors`, `Users` and `Catalog`; `026` alters the tables `024` creates; `027` alters `GemOrders` and adds foreign keys to `Users`. The directory currently contains these 27 files
    (`database/rollback/` is **not** part of an install — never import it):
 
    | File | Creates / changes |
@@ -101,6 +101,7 @@ back to whatever the server has, which on HostyCare prints as empty boxes.
    | `024_create_gemorders.sql` | `GemOrders`, `GemOrderConsignees`, `GemOrderItems`, `GemOrderActivity`, `GemOrderNotes` — GeM orders (FK → `Users`, `Catalog`) |
    | `025_create_vendorbills.sql` | `VendorBills`, `VendorBillItems` — purchase bills from vendors (FK → `Vendors`, `Users`, `Catalog`) |
    | `026_gem_contract_import.sql` | GeM contract import: buyer organisation / paying authority columns on `GemOrders`, unit / MRP / delivery dates on `GemOrderItems`, `GemProductLinks`, `GemOrderDocuments` |
+   | `027_gem_buyers.sql` | GeM buyers register: `GemBuyers`, `GemBuyerEmails`, `GemOrders.BuyerID`; groups existing orders into buyers |
 
    **Upgrading an existing site to the vendor list:** back up the database, import
    `021_create_vendors.sql` then `022_alter_vendors_add_bankname.sql` (skip `021` if
@@ -133,6 +134,14 @@ back to whatever the server has, which on HostyCare prints as empty boxes.
    web-served, and is **not** in git — include it in backups, because it holds the
    contract PDFs kept with orders. To undo: `database/rollback/026_gem_contract_import_rollback.sql`.
 
+   **Upgrading an existing site to the GeM buyers register:** back up the database,
+   import `027_gem_buyers.sql` (needs `026`), deploy the code, then restart. The
+   migration groups every existing GeM order into buyers (by buyer email, else
+   GSTIN, else buyer name and organisation); check **GeM buyers** afterwards and
+   ask an Admin to merge any office that appears twice. To undo:
+   `database/rollback/027_gem_buyers_rollback.sql` (deletes the register; the buyer
+   details stored on each order stay).
+
    `018`–`020` use MariaDB syntax (`ADD COLUMN IF NOT EXISTS`, enforced `CHECK`):
    confirm `SELECT VERSION();` reports MariaDB 10.2 or later. Without them, invoices
    cannot be created or listed.
@@ -160,9 +169,10 @@ back to whatever the server has, which on HostyCare prints as empty boxes.
 3. **Verify the import** before continuing. In phpMyAdmin's SQL tab:
 
    ```sql
-   SHOW TABLES;                  -- expect 26: AuthThrottle, Catalog, Customers,
+   SHOW TABLES;                  -- expect 28: AuthThrottle, Catalog, Customers,
                                  -- DepartmentImages, Employees, Enquiries, GemAccess,
-                                 -- GemOrderActivity, GemOrderConsignees, GemOrderDocuments,
+                                 -- GemBuyerEmails, GemBuyers, GemOrderActivity,
+                                 -- GemOrderConsignees, GemOrderDocuments,
                                  -- GemOrderItems, GemOrderNotes, GemOrders, GemProductLinks,
                                  -- InvoiceItems, InvoiceNumberAudit, InvoiceNumberSequence,
                                  -- Invoices, PasswordResetTokens, ProductDetails,

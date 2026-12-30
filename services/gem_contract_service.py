@@ -36,7 +36,7 @@ from flask import current_app, session
 
 from config import Config
 from database.db import fetch_all, fetch_one
-from services import gst_service
+from services import gem_buyer_service, gst_service
 from services.gem_contract_parser import ContractReadError, parse_contract, split_address
 from services.gem_order_service import find_duplicate, format_percent
 from services.product_service import catalog_reference
@@ -296,6 +296,14 @@ def review(token: str) -> dict[str, Any] | None:
     if form["buyer_name"]:
         notes.append("GeM contracts give the buyer's designation, not a name, so Buyer name is the designation. "
                      "Change it if you know the officer's name.")
+    buyer, matched_by = gem_buyer_service.find_match(form["buyer_email"], form["buyer_gstin"])
+    form["buyer_ref"] = gem_buyer_service.buyer_reference(buyer) if buyer else ""
+    if buyer:
+        notes.append(f"Buyers register: this is {buyer['BuyerName']}, matched by {matched_by}. "
+                     "Pick another buyer if this is a different office.")
+    else:
+        notes.append("Buyers register: no buyer has this email yet, so a new buyer is added when you save. "
+                     "If this office is already there under an older email, pick it instead.")
     if not Config.SELLER_GSTIN:
         notes.append("SELLER_GSTIN is not set, so it was not checked that this contract is for this business.")
 

@@ -6,7 +6,7 @@ A Flask + MariaDB showroom management system for Sridevi Enterprises: a customer
 digital showroom, plus an internal employee portal for product, inventory, department,
 customer, and enquiry management.
 
-Current Version: **v1.1.0**
+Current Version: **v1.3.0**
 
 The website is a **digital showroom, not an e-commerce site** — it displays products and
 collects enquiries. No prices, carts, or payments appear anywhere on it.
@@ -192,17 +192,15 @@ See [AI_CONTEXT.md](AI_CONTEXT.md) before making changes.
 
 ---
 
-## Known Limitations (v1.1.0)
+## Known Limitations (v1.3.0)
 
-- **CSRF tokens are not implemented.** `SameSite=Lax` session cookies mitigate the common
-  cross-site POST vector; full token-based protection is deferred to v1.1 — see
-  [RELEASE_NOTES.md](RELEASE_NOTES.md)
 - Enquiry status is displayed but cannot yet be updated from the portal
-- Employee accounts are managed directly in the database; there is no Employee CRUD screen
+- Employee accounts can be added by an Admin (`/admin/employees/add`); there is no edit or
+  deactivate screen yet
 - The `Customers` table exists but has no write path — the Customers module is derived from
   `Enquiries`
 - Product Comparison is not implemented
-- No automated test suite ships with the application
+- The automated tests (`tests/`) run against a local MariaDB database (they create and clean up their own rows); there is no CI
 
 ---
 

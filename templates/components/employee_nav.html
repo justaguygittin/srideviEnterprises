@@ -20,6 +20,7 @@ Author  : Srikar
 {% set gem_access = get_gem_access() %}
 {% set gem_pages = [
     ('gem_orders', 'GeM orders', 'fa-landmark', url_for('gem.order_list'), none),
+    ('gem_buyers', 'GeM buyers', 'fa-building-user', url_for('gem.buyer_list'), none),
 ] if gem_access.gem else [] %}
 {% set bill_pages = [
     ('vendor_bills', 'Vendor bills', 'fa-file-invoice', url_for('vendors.bill_list'), none),

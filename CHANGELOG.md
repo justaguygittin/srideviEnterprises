@@ -10,7 +10,39 @@ version string is `Config.APP_VERSION` in `config.py`, surfaced at runtime via
 
 ## [Unreleased]
 
-`Config.APP_VERSION` unchanged (`v1.1.0`).
+Nothing yet.
+
+---
+
+## [v1.3.0] — 2026-12-30
+
+### Added
+
+- **GeM buyers register** (`/employee/gem/buyers`) — the government offices that
+  place GeM orders, grouped across orders. Each buyer shows its orders, open
+  orders, total value (cancelled orders not counted), first and latest order,
+  products bought, delivery points, current contact details and internal notes.
+  Search by name, office, email, phone or order number; filter by state; sort by
+  latest order, value, order count or name.
+- **Orders find their buyer by official email.** A new order (typed in or read from
+  a contract) joins the buyer that has its buyer email, else the one buyer with its
+  GSTIN, else a new buyer is created. The contract review page says which buyer was
+  matched and how; the order form has a "Buyer in the buyers register" field to pick
+  another, which also fills the empty buyer boxes. Each order links to its buyer.
+- When an office's officer changes, pick the existing buyer once: the new email is
+  remembered for next time. Old emails can be forgotten.
+- Everyone with GeM access can add and edit buyers. **Admins can merge** two buyers
+  that are the same office: orders, emails and notes move, and each moved order's
+  history records it.
+- Migration `027_gem_buyers.sql` (rollback `027_gem_buyers_rollback.sql`) groups
+  existing orders into buyers by email, else GSTIN, else name and organisation.
+
+---
+
+## [v1.2.0] — 2026-12-30
+
+From this release the minor version goes up once per fully developed feature;
+fixes take a patch bump.
 
 ### Changed
 

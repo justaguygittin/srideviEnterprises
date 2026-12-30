@@ -64,6 +64,9 @@ GeM order {{ order.OrderNumber }} - Employee Portal - Sridevi Enterprises
 
             <section class="gem-card">
                 <h2>Buyer</h2>
+                {% if order.buyer %}
+                <p><a href="{{ url_for('gem.buyer_details', buyer_id=order.buyer.BuyerID) }}"><i class="fas fa-building-user" aria-hidden="true"></i> {{ order.buyer.BuyerName }} in the buyers register</a></p>
+                {% endif %}
                 <dl class="gem-details">
                     {{ row('Name', order.BuyerName) }}
                     {{ row('Designation', order.BuyerDesignation) }}

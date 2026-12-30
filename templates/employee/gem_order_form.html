@@ -186,6 +186,7 @@ Author  : Srikar
         <section class="gem-card">
             <h2>Buyer</h2>
             <div class="gem-form-grid">
+                {{ field('buyer_ref', 'Buyer in the buyers register', maximum=600, wide=true, list='gem-buyers', hint='Leave empty to find the buyer by email (or GSTIN) when you save; a new buyer is added if there is none. Or start typing to pick one.') }}
                 {{ field('buyer_name', 'Buyer name', maximum=150, required=true) }}
                 {{ field('buyer_designation', 'Designation') }}
                 {{ field('buyer_gem_user_id', 'Buyer GeM user ID') }}
@@ -232,6 +233,10 @@ Author  : Srikar
             <button type="button" class="btn btn-outline-primary" id="add-item"><i class="fas fa-plus" aria-hidden="true"></i>Add product</button>
         </section>
 
+        <datalist id="gem-buyers">
+            {% for buyer in buyers %}<option value="{{ buyer.reference }}"></option>{% endfor %}
+        </datalist>
+
         <datalist id="gem-catalog">
             {% for product in catalog %}<option value="{{ product.reference }}"></option>{% endfor %}
         </datalist>
@@ -252,6 +257,13 @@ Author  : Srikar
 
     var CATALOG = {
         {% for product in catalog %}{{ product.reference|tojson }}: { product_name: {{ (product.product_name or '')|tojson }}, brand: {{ (product.brand or '')|tojson }}, model: {{ (product.model or '')|tojson }}, gst_percent: {{ (product.gst_percent|string if product.gst_percent is not none else '')|tojson }} }{{ "," if not loop.last }}
+        {% endfor %}
+    };
+
+    // Buyers register: order field -> buyer column, used to fill the buyer
+    // section when a buyer is picked.
+    var BUYERS = {
+        {% for buyer in buyers %}{{ buyer.reference|tojson }}: { buyer_name: {{ (buyer.BuyerName or '')|tojson }}, buyer_designation: {{ (buyer.Designation or '')|tojson }}, buyer_organisation: {{ (buyer.Organisation or '')|tojson }}, buyer_org_type: {{ (buyer.OrgType or '')|tojson }}, buyer_ministry: {{ (buyer.Ministry or '')|tojson }}, buyer_department: {{ (buyer.Department or '')|tojson }}, buyer_office_zone: {{ (buyer.OfficeZone or '')|tojson }}, buyer_phone: {{ (buyer.Phone or '')|tojson }}, buyer_email: {{ (buyer.Email or '')|tojson }}, buyer_gstin: {{ (buyer.GSTIN or '')|tojson }}, buyer_address: {{ (buyer.Address or '')|tojson }} }{{ "," if not loop.last }}
         {% endfor %}
     };
 
@@ -326,6 +338,16 @@ Author  : Srikar
 
     consignees.addEventListener("input", function (event) {
         if (event.target.hasAttribute("data-consignee-name")) refreshConsigneeSelects();
+    });
+
+    // Picking a buyer fills the empty buyer boxes; typed values are kept.
+    document.getElementById("buyer_ref").addEventListener("change", function (event) {
+        var buyer = BUYERS[event.target.value];
+        if (!buyer) return;
+        Object.keys(buyer).forEach(function (name) {
+            var input = document.getElementById(name);
+            if (input && !input.value.trim() && buyer[name]) input.value = buyer[name];
+        });
     });
 
     // Picking a Sridevi product fills the empty name/brand/model/GST boxes.

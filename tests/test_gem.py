@@ -39,10 +39,20 @@ SELLER_STATE = (Config.SELLER_GSTIN or "")[:2]
 OTHER_STATE = "29" if SELLER_STATE != "29" else "27"
 
 
+def _delete_buyers():
+    """Buyers created by this file's test accounts (after their orders are gone)."""
+
+    for user in fetch_all("SELECT UserID FROM Users WHERE Username LIKE %s;", (PREFIX + "%",)):
+        execute("DELETE e FROM GemBuyerEmails e JOIN GemBuyers b ON b.BuyerID = e.BuyerID WHERE b.CreatedBy = %s;",
+                (user["UserID"],))
+        execute("DELETE FROM GemBuyers WHERE CreatedBy = %s;", (user["UserID"],))
+
+
 def _cleanup():
     for order in fetch_all("SELECT GemOrderID FROM GemOrders WHERE OrderNumber LIKE %s;", (ORDER + "%",)):
         for table in ("GemOrderNotes", "GemOrderActivity", "GemOrderItems", "GemOrderConsignees", "GemOrders"):
             execute(f"DELETE FROM {table} WHERE GemOrderID = %s;", (order["GemOrderID"],))
+    _delete_buyers()
     users = fetch_all("SELECT UserID FROM Users WHERE Username LIKE %s;", (PREFIX + "%",))
     for user in users:
         execute("DELETE FROM GemAccess WHERE UserID = %s;", (user["UserID"],))
@@ -52,7 +62,8 @@ def _cleanup():
 
 def _snapshot():
     return (fetch_all("SELECT * FROM GemOrders ORDER BY GemOrderID;"),
-            fetch_all("SELECT * FROM GemAccess ORDER BY UserID;"))
+            fetch_all("SELECT * FROM GemAccess ORDER BY UserID;"),
+            fetch_all("SELECT * FROM GemBuyers ORDER BY BuyerID;"))
 
 
 class GemTests(unittest.TestCase):
@@ -87,6 +98,7 @@ class GemTests(unittest.TestCase):
         for order in fetch_all("SELECT GemOrderID FROM GemOrders WHERE OrderNumber LIKE %s;", (ORDER + "%",)):
             for table in ("GemOrderNotes", "GemOrderActivity", "GemOrderItems", "GemOrderConsignees", "GemOrders"):
                 execute(f"DELETE FROM {table} WHERE GemOrderID = %s;", (order["GemOrderID"],))
+        _delete_buyers()
         for name in ("Outsider", "Orders", "Logistics"):
             execute("DELETE FROM GemAccess WHERE UserID = %s;", (self.user_ids[name],))
         admin = self.user_ids["Admin"]

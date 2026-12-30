@@ -62,6 +62,16 @@ def _delete_orders():
             execute(f"DELETE FROM {table} WHERE GemOrderID = %s;", (order["GemOrderID"],))
     for gem_id in GEM_IDS:
         execute("DELETE FROM GemProductLinks WHERE GemCatalogueID = %s;", (gem_id,))
+    _delete_buyers()
+
+
+def _delete_buyers():
+    """Buyers created by this file's test accounts (after their orders are gone)."""
+
+    for user in fetch_all("SELECT UserID FROM Users WHERE Username LIKE %s;", (PREFIX + "%",)):
+        execute("DELETE e FROM GemBuyerEmails e JOIN GemBuyers b ON b.BuyerID = e.BuyerID WHERE b.CreatedBy = %s;",
+                (user["UserID"],))
+        execute("DELETE FROM GemBuyers WHERE CreatedBy = %s;", (user["UserID"],))
 
 
 def _cleanup():

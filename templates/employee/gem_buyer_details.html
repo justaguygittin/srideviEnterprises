@@ -1,0 +1,203 @@
+{#
+=========================================================
+Project : Sridevi Enterprises
+File    : gem_buyer_details.html
+Purpose : One GeM buyer: totals, orders, products bought, delivery points,
+          current details, known emails and notes. Admins can merge
+          another buyer into this one.
+
+Author  : Srikar
+=========================================================
+#}
+{% extends "layout/portal.html" %}
+
+{% block title %}
+{{ buyer.BuyerName }} - GeM buyers - Employee Portal - Sridevi Enterprises
+{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gem.css') }}">
+{% endblock %}
+
+{% macro row(label, value) %}
+<dt>{{ label }}</dt><dd>{{ value if value else '—' }}</dd>
+{% endmacro %}
+
+{% macro day(value) %}{{ value.strftime('%d %b %Y') if value else '—' }}{% endmacro %}
+
+{% block content %}
+<div class="gem">
+    <a href="{{ url_for('gem.buyer_list') }}" class="gem-back"><i class="fas fa-arrow-left" aria-hidden="true"></i>All GeM buyers</a>
+    <div class="gem-head">
+        <div>
+            <h1>{{ buyer.BuyerName }}</h1>
+            {% set place = [buyer.OfficeZone, buyer.Department, buyer.Organisation]|select|join(' · ') %}
+            {% if place %}<span class="gem-muted">{{ place }}</span>{% endif %}
+        </div>
+        <div class="gem-buttons">
+            <a href="{{ url_for('gem.edit_buyer', buyer_id=buyer.BuyerID) }}" class="btn btn-primary"><i class="fas fa-pen" aria-hidden="true"></i>Edit buyer</a>
+        </div>
+    </div>
+
+    <div class="gem-buyer-stats" role="list">
+        <div role="listitem"><span>Orders</span><strong>{{ buyer.OrderCount }}</strong>{% if buyer.OpenCount %}<small>{{ buyer.OpenCount }} open</small>{% endif %}</div>
+        <div role="listitem"><span>Value (incl. GST)</span><strong>₹{{ '{:,.2f}'.format(buyer.TotalValue) }}</strong><small>Cancelled orders not counted</small></div>
+        <div role="listitem"><span>First order</span><strong>{{ day(buyer.FirstOrderDate) }}</strong></div>
+        <div role="listitem"><span>Latest order</span><strong>{{ day(buyer.LastOrderDate) }}</strong></div>
+    </div>
+
+    <div class="gem-two">
+        <div>
+            <section class="gem-card" aria-labelledby="orders-heading">
+                <h2 id="orders-heading">Orders</h2>
+                {% if buyer.orders %}
+                <table class="gem-table gem-stack">
+                    <thead>
+                        <tr>
+                            <th scope="col">GeM order</th>
+                            <th scope="col">Order date</th>
+                            <th scope="col" class="gem-num">Value</th>
+                            <th scope="col">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for order in buyer.orders %}
+                        <tr>
+                            <td><a href="{{ url_for('gem.order_details', order_id=order.GemOrderID) }}">{{ order.OrderNumber }}</a>
+                                {% if order.due == 'overdue' %}<small class="gem-due-overdue">Delivery overdue</small>{% elif order.due == 'soon' %}<small class="gem-due-soon">Due within 7 days</small>{% endif %}</td>
+                            <td data-label="Order date" class="gem-nowrap">{{ day(order.OrderDate) }}</td>
+                            <td data-label="Value" class="gem-num">₹{{ '{:,.2f}'.format(order.OrderValue) }}</td>
+                            <td><span class="gem-status{% if order.Status in ('Completed / Closed', 'Cancelled') %} gem-status-closed{% elif order.Status in ('On Hold', 'Dispute / Issue', 'Returned / Rejected') %} gem-status-exception{% endif %}">{{ order.Status }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p class="mb-0">No orders from this buyer yet.</p>
+                {% endif %}
+            </section>
+
+            {% if buyer.products %}
+            <section class="gem-card" aria-labelledby="products-heading">
+                <h2 id="products-heading">Products bought</h2>
+                <p class="gem-muted">Across all orders except cancelled ones, most bought first.</p>
+                <table class="gem-table gem-stack">
+                    <thead>
+                        <tr>
+                            <th scope="col">Product</th>
+                            <th scope="col" class="gem-num">Quantity</th>
+                            <th scope="col" class="gem-num">Orders</th>
+                            <th scope="col">Last ordered</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for product in buyer.products %}
+                        <tr>
+                            <td>{{ product.ProductName }}{% if product.Brand %}<small>{{ product.Brand }}</small>{% endif %}{% if not product.ProductID %}<small class="gem-muted">Not linked to a Sridevi product</small>{% endif %}</td>
+                            <td data-label="Quantity" class="gem-num">{{ product.Quantity }}</td>
+                            <td data-label="Orders" class="gem-num">{{ product.Orders }}</td>
+                            <td data-label="Last ordered" class="gem-nowrap">{{ day(product.LastOrdered) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </section>
+            {% endif %}
+
+            {% if buyer.delivery_points %}
+            <section class="gem-card" aria-labelledby="points-heading">
+                <h2 id="points-heading">Delivery points</h2>
+                <table class="gem-table gem-stack">
+                    <thead>
+                        <tr>
+                            <th scope="col">Consignee</th>
+                            <th scope="col">Place</th>
+                            <th scope="col" class="gem-num">Orders</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for point in buyer.delivery_points %}
+                        <tr>
+                            <td>{{ point.ConsigneeName }}</td>
+                            <td data-label="Place">{{ [point.City or point.District, point.StateName, point.PINCode]|select|join(', ') }}</td>
+                            <td data-label="Orders" class="gem-num">{{ point.Orders }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </section>
+            {% endif %}
+        </div>
+
+        <div>
+            <section class="gem-card" aria-labelledby="details-heading">
+                <h2 id="details-heading">Details</h2>
+                <dl class="gem-details">
+                    {{ row('Designation', buyer.Designation) }}
+                    {{ row('Organisation', buyer.Organisation) }}
+                    {{ row('Organisation type', buyer.OrgType) }}
+                    {{ row('Ministry', buyer.Ministry) }}
+                    {{ row('Department', buyer.Department) }}
+                    {{ row('Office zone', buyer.OfficeZone) }}
+                    <dt>Phone</dt><dd>{% if buyer.Phone %}<a href="tel:{{ buyer.Phone }}">{{ buyer.Phone }}</a>{% else %}—{% endif %}</dd>
+                    <dt>Email</dt><dd>{% if buyer.Email %}<a href="mailto:{{ buyer.Email }}">{{ buyer.Email }}</a>{% else %}—{% endif %}</dd>
+                    {{ row('GSTIN', buyer.GSTIN) }}
+                    {{ row('State', buyer.StateName) }}
+                    {% if buyer.Address %}<dt>Address</dt><dd class="gem-pre">{{ buyer.Address }}</dd>{% endif %}
+                </dl>
+                <p class="gem-muted mb-0 mt-2">Last changed by {{ buyer.UpdatedName or '?' }}, {{ buyer.UpdatedAt.strftime('%d %b %Y, %H:%M') }} UTC</p>
+            </section>
+
+            {% if buyer.Notes %}
+            <section class="gem-card" aria-labelledby="notes-heading">
+                <h2 id="notes-heading">Notes</h2>
+                <p class="gem-pre mb-0">{{ buyer.Notes }}</p>
+            </section>
+            {% endif %}
+
+            <section class="gem-card" id="emails" aria-labelledby="emails-heading">
+                <h2 id="emails-heading">Emails that match this buyer</h2>
+                {% if buyer.emails %}
+                <p class="gem-muted">A new order with one of these buyer emails is linked to this buyer.</p>
+                <ul class="gem-buyer-emails">
+                    {% for email in buyer.emails %}
+                    <li>
+                        <span>{{ email.EmailKey }}{% if email.current %} <small class="gem-muted">(current)</small>{% endif %}</span>
+                        {% if not email.current %}
+                        <form method="POST" action="{{ url_for('gem.forget_buyer_email', buyer_id=buyer.BuyerID) }}" data-confirm="Stop matching new orders from {{ email.EmailKey }} to this buyer?" onsubmit="return window.confirm(this.dataset.confirm)">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="email_key" value="{{ email.EmailKey }}">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">Forget</button>
+                        </form>
+                        {% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="mb-0">None yet. Orders are matched by GSTIN or picked by hand until this buyer has an email.</p>
+                {% endif %}
+            </section>
+
+            {% if access.admin %}
+            <section class="gem-card" id="merge" aria-labelledby="merge-heading">
+                <h2 id="merge-heading">Merge another buyer into this one</h2>
+                {% if merge_choices %}
+                <p class="gem-muted">Use this when the same office was added twice. The other buyer's orders, emails and notes move here, and it is removed. This cannot be undone.</p>
+                <form method="POST" action="{{ url_for('gem.merge_buyer', buyer_id=buyer.BuyerID) }}" data-confirm="Merge the chosen buyer into {{ buyer.BuyerName }}? This cannot be undone." onsubmit="return window.confirm(this.dataset.confirm)">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label for="merge-other" class="form-label">Buyer to merge</label>
+                    <input type="text" id="merge-other" name="other" list="merge-buyers" class="form-control mb-2" autocomplete="off" required>
+                    <datalist id="merge-buyers">
+                        {% for choice in merge_choices %}<option value="{{ choice.reference }}"></option>{% endfor %}
+                    </datalist>
+                    <button type="submit" class="btn btn-outline-danger">Merge into this buyer</button>
+                </form>
+                {% else %}
+                <p class="mb-0">There are no other buyers.</p>
+                {% endif %}
+            </section>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

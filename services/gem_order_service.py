@@ -32,7 +32,7 @@ import mysql.connector
 from mysql.connector import errorcode
 
 from database.db import fetch_all, fetch_one, transaction
-from services import gst_service
+from services import gem_buyer_service, gst_service
 from services.gem_access_service import get_assignable_users
 from services.product_service import (  # noqa: F401  (catalog_reference/get_catalog_choices are used via this module too)
     CATALOG_REF as _CATALOG_REF,
@@ -259,6 +259,17 @@ def validate_order(form: Any) -> tuple[dict[str, Any], dict[str, str]]:
         else:
             errors["assigned_to"] = "Choose someone who has GeM access."
 
+    # Buyers register: a picked buyer, or empty to match by email / GSTIN
+    # (a new buyer is created from these details when there is no match).
+    data["buyer_ref"] = (form.get("buyer_ref") or "").strip()
+    data["buyer_id"] = None
+    if data["buyer_ref"]:
+        buyer_id = gem_buyer_service.parse_reference(data["buyer_ref"])
+        if buyer_id is None or gem_buyer_service.get_buyer_brief(buyer_id) is None:
+            errors["buyer_ref"] = "Pick a buyer from the list, or leave it empty to match by email."
+        else:
+            data["buyer_id"] = buyer_id
+
     data["consignees"], positions = _validate_consignees(form, errors)
     data["items"] = _validate_items(form, positions, len(data["consignees"]), errors)
     return data, errors
@@ -449,6 +460,10 @@ def _remember_product_links(cursor, items: list[dict[str, Any]], user_id: int) -
             """, (row["gem_catalogue_id"], row["product_id"], user_id))
 
 
+def _first_state(data: dict[str, Any]) -> str | None:
+    return data["consignees"][0]["state"] if data["consignees"] else None
+
+
 def _execute_order_write(cursor, query: str, params) -> None:
     try:
         cursor.execute(query, params)
@@ -474,6 +489,9 @@ def create_order(data: dict[str, Any], user_id: int, ip: str | None, source: str
     with transaction() as conn:
         cursor = conn.cursor()
         try:
+            values["BuyerID"] = gem_buyer_service.attach(
+                cursor, gem_buyer_service.resolve(cursor, data), values, _first_state(data), user_id
+            )
             _execute_order_write(cursor, f"""
                 INSERT INTO GemOrders ({", ".join(values)}, Status, Source, CreatedBy, CreatedAt, UpdatedBy, UpdatedAt)
                 VALUES ({", ".join(["%s"] * len(values))}, %s, %s, %s, UTC_TIMESTAMP(), %s, UTC_TIMESTAMP());
@@ -553,6 +571,14 @@ def update_order(order_id: int, data: dict[str, Any], expected_updated_at: str, 
                         old, new = names.get(old, old), names.get(new, new)
                     changes.append(f"{labels[column]}: {_display(old)} → {_display(new)}")
 
+            new_buyer = gem_buyer_service.resolve(cursor, data)
+            if new_buyer is None or new_buyer != current["BuyerID"]:
+                cursor.execute("SELECT BuyerID, BuyerName FROM GemBuyers WHERE BuyerID IN (%s, %s);",
+                               (current["BuyerID"] or 0, new_buyer or 0))
+                buyer_names = {row["BuyerID"]: row["BuyerName"] for row in cursor.fetchall()}
+                changes.append(f"Buyer: {buyer_names.get(current['BuyerID'], '(none)')} → "
+                               f"{buyer_names.get(new_buyer, 'new buyer from these details')}")
+
             cursor.execute("SELECT * FROM GemOrderConsignees WHERE GemOrderID = %s ORDER BY Position;", (order_id,))
             old_consignees = cursor.fetchall()
             cursor.execute("""
@@ -593,6 +619,9 @@ def update_order(order_id: int, data: dict[str, Any], expected_updated_at: str, 
                     UpdatedBy = %s, UpdatedAt = UTC_TIMESTAMP()
                 WHERE GemOrderID = %s;
             """, (*values.values(), user_id, order_id))
+            buyer_id = gem_buyer_service.attach(cursor, new_buyer, values, _first_state(data), user_id)
+            if buyer_id != current["BuyerID"]:
+                cursor.execute("UPDATE GemOrders SET BuyerID = %s WHERE GemOrderID = %s;", (buyer_id, order_id))
             if old_c != new_c or old_i != new_i:
                 cursor.execute("DELETE FROM GemOrderItems WHERE GemOrderID = %s;", (order_id,))
                 cursor.execute("DELETE FROM GemOrderConsignees WHERE GemOrderID = %s;", (order_id,))
@@ -811,6 +840,7 @@ def get_order(order_id: int, today: date | None = None) -> dict[str, Any] | None
 
     order["due"] = due_state(order, today)
     order["closed"] = order["Status"] in CLOSED
+    order["buyer"] = gem_buyer_service.get_buyer_brief(order["BuyerID"]) if order["BuyerID"] else None
     order["consignees"] = fetch_all(
         "SELECT * FROM GemOrderConsignees WHERE GemOrderID = %s ORDER BY Position;", (order_id,)
     )
@@ -867,6 +897,7 @@ def order_to_form(order: dict[str, Any]) -> dict[str, Any]:
     data["order_date"] = order["OrderDate"].isoformat() if order["OrderDate"] else ""
     data["delivery_due_date"] = order["DeliveryDueDate"].isoformat() if order["DeliveryDueDate"] else ""
     data["assigned_to"] = order["AssignedTo"]
+    data["buyer_ref"] = gem_buyer_service.buyer_reference(order["buyer"]) if order.get("buyer") else ""
     data["consignees"] = [
         {name: consignee[column] or "" for name, (column, _, _) in CONSIGNEE_FIELDS.items()}
         for consignee in order["consignees"]

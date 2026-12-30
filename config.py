@@ -202,7 +202,13 @@ class Config:
     # place this string is defined; GET /health, the Employee Dashboard's
     # System Status panel, and the startup log line all read it from here
     # rather than each carrying their own copy.
-    APP_VERSION = "v1.1.0"
+    #
+    # From v1.2.0 the minor number goes up once per fully developed feature
+    # (v1.2.0 -> v1.3.0 ...); fixes take a patch bump (v1.2.1).
+    # v1.2.0: portal redesign, vendor list and bills, GeM orders and contract
+    # import - see CHANGELOG.md "[v1.2.0]".
+    # v1.3.0: GeM buyers register - see CHANGELOG.md "[v1.3.0]".
+    APP_VERSION = "v1.3.0"
 
     # DEPRECATED (Invoice Generator Module merge - see AI_CONTEXT.md "Invoice
     # Generator Module (Merge)"): used to hold the separately-hosted Receipt

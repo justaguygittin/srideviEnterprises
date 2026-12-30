@@ -3,7 +3,8 @@
 Project : Sridevi Enterprises
 File    : gem.py
 Purpose : GeM module routes: orders entered by hand, or read from the
-          contract PDF downloaded from GeM (upload -> review -> save).
+          contract PDF downloaded from GeM (upload -> review -> save), and
+          the buyers register (buyers grouped across orders).
 
           Who gets in: Admins, and Employees an Admin has given GeM access
           (/admin/gem-access). Everyone else gets 403 - including Employees
@@ -21,7 +22,7 @@ from functools import wraps
 from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, session, url_for
 
 from routes.employee import _paginate
-from services import gem_access_service, gem_contract_service, gem_order_service, gst_service
+from services import gem_access_service, gem_buyer_service, gem_contract_service, gem_order_service, gst_service
 from services.csrf_service import csrf_protect
 
 logger = logging.getLogger(__name__)
@@ -189,6 +190,8 @@ def _order_form(order, contract: dict | None = None):
             except gem_order_service.StatusChangeError as problem:
                 flash(str(problem), "warning")
                 return redirect(url_for("gem.order_details", order_id=order_id))
+            except gem_buyer_service.BuyerError as problem:
+                errors["buyer_ref"] = str(problem)
 
         if not form_data["consignees"]:
             form_data["consignees"] = [{}]
@@ -205,6 +208,7 @@ def _order_form(order, contract: dict | None = None):
         states=sorted(gst_service.STATE_NAMES.items(), key=lambda pair: pair[1]),
         assignable=gem_access_service.get_assignable_users(),
         catalog=gem_order_service.get_catalog_choices(),
+        buyers=gem_buyer_service.get_buyer_choices(),
         contract=contract,
     )
 
@@ -342,3 +346,142 @@ def manage_access():
         accounts=gem_access_service.get_access_list(),
         areas=gem_access_service.AREAS,
     )
+
+
+# ---------------------------------------------------------------------------
+# Buyers register
+# ---------------------------------------------------------------------------
+
+def _load_buyer(buyer_id: int):
+    buyer = gem_buyer_service.get_buyer(buyer_id)
+    if buyer is None:
+        abort(404)
+    return buyer
+
+
+@gem_bp.route("/employee/gem/buyers", methods=["GET"])
+@_gem_access()
+def buyer_list():
+    """Searchable list of GeM buyers with their order totals."""
+
+    filters = {
+        "search": request.args.get("search", "").strip(),
+        "state": request.args.get("state", "") if request.args.get("state", "") in gst_service.STATE_NAMES else "",
+        "sort": request.args.get("sort", "recent") if request.args.get("sort") in gem_buyer_service.SORTS else "recent",
+    }
+    total = gem_buyer_service.get_buyer_count(filters)
+    page, total_pages, start_page, end_page = _paginate(request.args.get("page", 1, type=int), total, _PER_PAGE)
+    query = {"search": filters["search"] or None, "state": filters["state"] or None,
+             "sort": filters["sort"] if filters["sort"] != "recent" else None}
+    return _render(
+        "employee/gem_buyers.html",
+        current_page="gem_buyers",
+        buyers=gem_buyer_service.get_buyers(filters, page, _PER_PAGE),
+        filters=filters,
+        query=query,
+        states=sorted(gst_service.STATE_NAMES.items(), key=lambda pair: pair[1]),
+        total_buyers=total,
+        page=page,
+        total_pages=total_pages,
+        start_page=start_page,
+        end_page=end_page,
+    )
+
+
+@gem_bp.route("/employee/gem/buyers/<int:buyer_id>", methods=["GET"])
+@_gem_access()
+def buyer_details(buyer_id):
+    buyer = _load_buyer(buyer_id)
+    access = gem_access_service.current_access()
+    return _render(
+        "employee/gem_buyer_details.html",
+        current_page="gem_buyers",
+        buyer=buyer,
+        merge_choices=[choice for choice in gem_buyer_service.get_buyer_choices() if choice["BuyerID"] != buyer_id]
+        if access["admin"] else [],
+    )
+
+
+@gem_bp.route("/employee/gem/buyers/add", methods=["GET", "POST"])
+@_gem_access()
+@csrf_protect
+def add_buyer():
+    return _buyer_form(None)
+
+
+@gem_bp.route("/employee/gem/buyers/<int:buyer_id>/edit", methods=["GET", "POST"])
+@_gem_access()
+@csrf_protect
+def edit_buyer(buyer_id):
+    return _buyer_form(_load_buyer(buyer_id))
+
+
+def _buyer_form(buyer):
+    buyer_id = buyer["BuyerID"] if buyer else None
+    form_data = gem_buyer_service.buyer_to_form(buyer) if buyer else {}
+    updated_at = str(buyer["UpdatedAt"]) if buyer else ""
+    errors: dict = {}
+
+    if request.method == "POST":
+        updated_at = request.form.get("updated_at", "")
+        form_data, errors = gem_buyer_service.validate_buyer(request.form)
+        if not errors:
+            owner = gem_buyer_service.email_owner(form_data["email"], buyer_id)
+            if owner:
+                errors["email"] = (f'This email belongs to the buyer {owner["BuyerName"]}. If they are the same '
+                                   "office, ask an Admin to merge the two buyers.")
+        if not errors:
+            try:
+                if buyer_id:
+                    changed = gem_buyer_service.update_buyer(buyer_id, form_data, updated_at, session["UserID"])
+                    flash("Buyer saved." if changed else "Nothing was changed.", "success" if changed else "info")
+                else:
+                    buyer_id = gem_buyer_service.create_buyer(form_data, session["UserID"])
+                    flash(f'Buyer {form_data["name"]} was added.', "success")
+                return redirect(url_for("gem.buyer_details", buyer_id=buyer_id))
+            except gem_buyer_service.BuyerError as problem:
+                errors["email"] = str(problem)
+            except gem_buyer_service.BuyerChangedError:
+                errors["form"] = ("Someone else changed this buyer after you opened it. Open it again to see "
+                                  "their changes - your edits were not saved.")
+
+    return _render(
+        "employee/gem_buyer_form.html",
+        current_page="gem_buyers",
+        buyer=buyer,
+        form_data=form_data,
+        errors=errors,
+        updated_at=updated_at,
+        states=sorted(gst_service.STATE_NAMES.items(), key=lambda pair: pair[1]),
+    )
+
+
+@gem_bp.route("/employee/gem/buyers/<int:buyer_id>/emails/forget", methods=["POST"])
+@_gem_access()
+@csrf_protect(redirect_endpoint="gem.buyer_list")
+def forget_buyer_email(buyer_id):
+    try:
+        forgotten = gem_buyer_service.forget_email(buyer_id, request.form.get("email_key", ""))
+        flash("New orders from that email will no longer be matched to this buyer." if forgotten
+              else "That email was not found on this buyer.", "success" if forgotten else "info")
+    except gem_buyer_service.BuyerError as problem:
+        flash(str(problem), "warning")
+    return redirect(url_for("gem.buyer_details", buyer_id=buyer_id) + "#emails")
+
+
+@gem_bp.route("/employee/gem/buyers/<int:buyer_id>/merge", methods=["POST"])
+@_gem_access(admin_only=True)
+@csrf_protect(redirect_endpoint="gem.buyer_list")
+def merge_buyer(buyer_id):
+    """Admin: merge another buyer into this one (its orders, emails and notes move here)."""
+
+    other_id = gem_buyer_service.parse_reference(request.form.get("other", ""))
+    if other_id is None:
+        flash("Pick the buyer to merge from the list.", "warning")
+        return redirect(url_for("gem.buyer_details", buyer_id=buyer_id) + "#merge")
+    try:
+        moved = gem_buyer_service.merge_buyers(buyer_id, other_id, session["UserID"], request.remote_addr)
+        flash(f"Buyers merged. {moved} {'order was' if moved == 1 else 'orders were'} moved to this buyer.", "success")
+    except gem_buyer_service.BuyerError as problem:
+        flash(str(problem), "warning")
+    return redirect(url_for("gem.buyer_details", buyer_id=buyer_id))

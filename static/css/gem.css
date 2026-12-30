@@ -388,3 +388,62 @@ Author  : Srikar
 .gem .gem-documents small {
     display: block;
 }
+
+/* Buyers register */
+
+.gem .gem-buyer-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.gem .gem-buyer-stats > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 1rem 1.25rem;
+    background: #FFFFFF;
+    border: 1px solid #DDE3EC;
+    border-radius: 12px;
+}
+
+.gem .gem-buyer-stats span,
+.gem .gem-buyer-stats small {
+    color: #55606F;
+    font-size: 0.875rem;
+}
+
+.gem .gem-buyer-stats strong {
+    font: 600 1.25rem/1.3 'Poppins', sans-serif;
+    overflow-wrap: anywhere;
+}
+
+.gem .gem-buyer-emails {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.gem .gem-buyer-emails li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.4rem 0;
+}
+
+.gem .gem-buyer-emails li + li {
+    border-top: 1px solid #DDE3EC;
+}
+
+.gem .gem-buyer-emails span {
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+    .gem .gem-buyer-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

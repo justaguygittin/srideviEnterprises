@@ -1,0 +1,98 @@
+{#
+=========================================================
+Project : Sridevi Enterprises
+File    : gem_buyer_form.html
+Purpose : Add or edit a GeM buyer in the buyers register.
+
+Author  : Srikar
+=========================================================
+#}
+{% extends "layout/portal.html" %}
+
+{% block title %}
+{{ 'Edit' if buyer else 'Add' }} GeM buyer - Employee Portal - Sridevi Enterprises
+{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gem.css') }}">
+{% endblock %}
+
+{% macro field(name, label, type='text', maximum=100, required=false, wide=false, hint='', rows=0) %}
+{% set error = errors[name] %}
+<div{% if wide %} class="gem-form-wide"{% endif %}>
+    <label for="{{ name }}" class="form-label">{{ label }}{% if required %} <span class="gem-muted">(required)</span>{% endif %}</label>
+    {% set described = ([name ~ '-hint'] if hint else []) + ([name ~ '-error'] if error else []) %}
+    {% if rows %}
+    <textarea id="{{ name }}" name="{{ name }}" rows="{{ rows }}" maxlength="{{ maximum }}" class="form-control{% if error %} is-invalid{% endif %}"{% if described %} aria-describedby="{{ described|join(' ') }}"{% endif %}>{{ form_data[name] or '' }}</textarea>
+    {% else %}
+    <input type="{{ type }}" id="{{ name }}" name="{{ name }}" maxlength="{{ maximum }}" value="{{ form_data[name] or '' }}" autocomplete="off" class="form-control{% if error %} is-invalid{% endif %}"{% if described %} aria-describedby="{{ described|join(' ') }}"{% endif %}>
+    {% endif %}
+    {% if hint %}<div class="form-text" id="{{ name }}-hint">{{ hint }}</div>{% endif %}
+    {% if error %}<div class="invalid-feedback d-block" id="{{ name }}-error">{{ error }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{% block content %}
+{% set back = url_for('gem.buyer_details', buyer_id=buyer.BuyerID) if buyer else url_for('gem.buyer_list') %}
+<div class="gem">
+    <a href="{{ back }}" class="gem-back"><i class="fas fa-arrow-left" aria-hidden="true"></i>{{ buyer.BuyerName if buyer else 'All GeM buyers' }}</a>
+    <div class="gem-head">
+        <div>
+            <h1>{{ 'Edit GeM buyer' if buyer else 'Add GeM buyer' }}</h1>
+            <span class="gem-muted">The current details for this office. Orders keep the details printed on their own contract.</span>
+        </div>
+    </div>
+
+    {% if errors %}
+    <div class="alert alert-danger" role="alert">{{ errors.form or 'Not saved yet. Please fix the fields marked below.' }}</div>
+    {% endif %}
+
+    <form method="POST" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="updated_at" value="{{ updated_at }}">
+
+        <section class="gem-card">
+            <h2>Buyer</h2>
+            <div class="gem-form-grid">
+                {{ field('name', 'Buyer name or office', maximum=150, required=true, hint='For example: SSPOs, Guntur Division') }}
+                {{ field('designation', 'Designation') }}
+                {{ field('organisation', 'Organisation name', maximum=255, wide=true) }}
+                {{ field('org_type', 'Organisation type', hint='For example: Central Government') }}
+                {{ field('ministry', 'Ministry', maximum=255) }}
+                {{ field('department', 'Department', maximum=255) }}
+                {{ field('office_zone', 'Office zone', maximum=255) }}
+            </div>
+        </section>
+
+        <section class="gem-card">
+            <h2>Contact</h2>
+            <div class="gem-form-grid">
+                {{ field('email', 'Official email', type='email', hint='New orders with this email are matched to this buyer.') }}
+                {{ field('phone', 'Phone', type='tel', maximum=25) }}
+                {{ field('gstin', 'GSTIN', maximum=20) }}
+                <div>
+                    <label for="state" class="form-label">State</label>
+                    <select id="state" name="state" class="form-select{% if errors.state %} is-invalid{% endif %}">
+                        <option value="">Not recorded</option>
+                        {% for code, state in states %}<option value="{{ code }}"{% if form_data.state == code %} selected{% endif %}>{{ state }}</option>{% endfor %}
+                    </select>
+                    {% if errors.state %}<div class="invalid-feedback d-block">{{ errors.state }}</div>{% endif %}
+                </div>
+                {{ field('address', 'Address', maximum=500, wide=true, rows=2) }}
+            </div>
+        </section>
+
+        <section class="gem-card">
+            <h2>Notes</h2>
+            <div class="gem-form-grid">
+                {{ field('notes', 'Internal notes', maximum=2000, wide=true, rows=4, hint='For example: who to call about payments, preferred delivery times. Not shared with the buyer.') }}
+            </div>
+        </section>
+
+        <div class="gem-buttons">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-check" aria-hidden="true"></i>{{ 'Save changes' if buyer else 'Add buyer' }}</button>
+            <a href="{{ back }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
