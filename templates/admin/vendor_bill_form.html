@@ -1,0 +1,283 @@
+{#
+=========================================================
+Project : Sridevi Enterprises
+File    : vendor_bill_form.html
+Purpose : Enter a vendor bill (Admin only). Saving it adds the product
+          lines to stock.
+
+          Lines are named item-<n>-<field>; the server renumbers them 1..n,
+          so gaps left by removed lines do not matter. JavaScript only
+          adds/removes lines, fills in a picked product's details and shows
+          the totals as you type; the server works the amounts out again.
+
+Author  : Srikar
+=========================================================
+#}
+{% extends "layout/portal.html" %}
+
+{% block title %}
+Add vendor bill - Employee Portal - Sridevi Enterprises
+{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/vendors.css') }}">
+{% endblock %}
+
+{% macro input(id, label, value, error, type='text', maximum=100, required=false, wide=false, hint='', list='', attrs='', box='') %}
+{# attrs (on the input) and box (on its wrapper) are only ever literals written in this template, never user input, so |safe is fine. #}
+<div{% if wide %} class="vendors-form-wide"{% endif %}{% if box %} {{ box|safe }}{% endif %}>
+    <label for="{{ id }}" class="form-label">{{ label }}{% if required %} <span class="vendors-muted">(required)</span>{% endif %}</label>
+    {% set described = ([id ~ '-hint'] if hint else []) + ([id ~ '-error'] if error else []) %}
+    <input type="{{ type }}" id="{{ id }}" name="{{ id }}" maxlength="{{ maximum }}" value="{{ value or '' }}" autocomplete="off"{% if list %} list="{{ list }}"{% endif %} class="form-control{% if error %} is-invalid{% endif %}"{% if described %} aria-describedby="{{ described|join(' ') }}"{% endif %} {{ attrs|safe }}>
+    {% if hint %}<div class="form-text" id="{{ id }}-hint">{{ hint }}</div>{% endif %}
+    {% if error %}<div class="invalid-feedback d-block" id="{{ id }}-error">{{ error }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro line_row(n, row) %}
+{% set p = 'item-' ~ n ~ '-' %}
+{% set kind = row.kind or 'product' %}
+<div class="bills-line" data-line="{{ n }}" data-kind="{{ kind }}">
+    <div class="bills-line-head">
+        <h3 class="mb-0">Line <span data-number>{{ n }}</span></h3>
+        <span class="bills-line-amount"><span class="vendors-muted">Amount</span> <strong data-line-total>—</strong></span>
+        <button type="button" class="btn btn-sm btn-outline-danger" data-remove>Remove</button>
+    </div>
+    <div class="bills-line-grid">
+        <div>
+            <label for="{{ p }}kind" class="form-label">Type</label>
+            <select id="{{ p }}kind" name="{{ p }}kind" class="form-select" data-kind-select>
+                {% for value, label in line_types.items() %}<option value="{{ value }}"{% if kind == value %} selected{% endif %}>{{ label }}{{ ' (adds stock)' if value == 'product' else ' (freight, packing…)' }}</option>{% endfor %}
+            </select>
+        </div>
+        {{ input(p ~ 'catalog', 'Product', row.catalog, errors[p ~ 'catalog'], maximum=600, required=true, wide=true, list='bill-catalog', hint='Start typing the product name, brand or model, then pick it from the list.', attrs='data-catalog', box='data-field="product"') }}
+        {{ input(p ~ 'description', 'Description', row.description, errors[p ~ 'description'], maximum=255, wide=true, hint='As printed on the bill. For products, left empty it uses the product name.', attrs='data-fill') }}
+        {{ input(p ~ 'hsn', 'HSN / SAC', row.hsn, errors[p ~ 'hsn'], maximum=8, attrs='inputmode="numeric"') }}
+        {{ input(p ~ 'quantity', 'Quantity', row.quantity, errors[p ~ 'quantity'], maximum=9, required=true, attrs='inputmode="numeric" data-amount') }}
+        {{ input(p ~ 'unit_price', 'Rate (₹)', row.unit_price, errors[p ~ 'unit_price'], maximum=14, required=true, hint='Per unit, before GST.', attrs='inputmode="decimal" data-amount') }}
+        {{ input(p ~ 'gst_percent', 'GST rate (%)', row.gst_percent, errors[p ~ 'gst_percent'], maximum=6, required=true, attrs='inputmode="decimal" data-amount data-gst', box='data-field="gst"') }}
+    </div>
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="vendors">
+    <a href="{{ url_for('vendors.bill_list') }}" class="vendors-back"><i class="fas fa-arrow-left" aria-hidden="true"></i>All vendor bills</a>
+    <div class="vendors-head">
+        <div>
+            <h1>Add vendor bill</h1>
+            <span class="vendors-muted">Copy the details from the vendor's bill. Saving it adds the products to stock.</span>
+        </div>
+    </div>
+
+    {% if copied_from %}
+    <div class="alert alert-info">Copied from bill {{ copied_from.BillNumber }}{% if copied_from.Status == 'Cancelled' %} (cancelled){% endif %}. Correct what was wrong, then save.</div>
+    {% endif %}
+
+    {% if errors %}
+    <div class="alert alert-danger" role="alert">
+        {{ errors.form or 'Not saved yet. Please fix the fields marked below.' }}
+        {% if errors['items'] %}<div>{{ errors['items'] }}</div>{% endif %}
+    </div>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('vendors.add_bill') }}" id="bill-form" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <section class="vendors-card">
+            <h2>Bill</h2>
+            <div class="vendors-form-grid">
+                {{ input('vendor', 'Vendor', form_data.vendor, errors.vendor, maximum=300, required=true, wide=true, list='bill-vendors', hint='Start typing the vendor name or phone, then pick it from the list.', attrs='data-vendor') }}
+                {{ input('bill_number', 'Bill number', form_data.bill_number, errors.bill_number, maximum=50, required=true) }}
+                {{ input('bill_date', 'Bill date', form_data.bill_date, errors.bill_date, type='date', maximum=10, required=true) }}
+                <div>
+                    <label for="tax_type" class="form-label">GST on this bill <span class="vendors-muted">(required)</span></label>
+                    <select id="tax_type" name="tax_type" class="form-select{% if errors.tax_type %} is-invalid{% endif %}"{% if errors.tax_type %} aria-describedby="tax_type-error"{% endif %}>
+                        <option value="">Choose…</option>
+                        {% for value, label in tax_types.items() %}<option value="{{ value }}"{% if form_data.tax_type == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                    </select>
+                    {% if errors.tax_type %}<div class="invalid-feedback d-block" id="tax_type-error">{{ errors.tax_type }}</div>{% endif %}
+                </div>
+                {{ input('round_off', 'Round off (₹)', form_data.round_off, errors.round_off, maximum=7, hint='Only if the bill rounds its total, for example 0.40 or -0.25.', attrs='inputmode="decimal" data-amount') }}
+            </div>
+        </section>
+
+        <section class="vendors-card">
+            <h2>Lines</h2>
+            <div id="bill-lines">
+                {% for row in form_data['items'] %}{{ line_row(loop.index, row) }}{% endfor %}
+            </div>
+            <button type="button" class="btn btn-outline-primary" id="add-line"><i class="fas fa-plus" aria-hidden="true"></i>Add line</button>
+        </section>
+
+        <section class="vendors-card">
+            <h2>Total</h2>
+            <dl class="bills-totals" aria-live="polite">
+                <dt>Taxable value</dt><dd data-total="taxable">—</dd>
+                <dt data-gst-row="cgst">CGST</dt><dd data-gst-row="cgst" data-total="cgst">—</dd>
+                <dt data-gst-row="sgst">SGST</dt><dd data-gst-row="sgst" data-total="sgst">—</dd>
+                <dt data-gst-row="igst">IGST</dt><dd data-gst-row="igst" data-total="igst">—</dd>
+                <dt>Round off</dt><dd data-total="round_off">—</dd>
+                <dt class="bills-grand">Bill total</dt><dd class="bills-grand" data-total="grand">—</dd>
+            </dl>
+            <p class="vendors-muted mb-0">Check this matches the total on the vendor's bill before saving.</p>
+            <label for="notes" class="form-label mt-3">Notes</label>
+            <textarea id="notes" name="notes" rows="2" maxlength="1000" class="form-control{% if errors.notes %} is-invalid{% endif %}">{{ form_data.notes or '' }}</textarea>
+            {% if errors.notes %}<div class="invalid-feedback d-block">{{ errors.notes }}</div>{% endif %}
+        </section>
+
+        <datalist id="bill-vendors">
+            {% for vendor in vendors %}<option value="{{ vendor.reference }}"></option>{% endfor %}
+        </datalist>
+        <datalist id="bill-catalog">
+            {% for product in catalog %}<option value="{{ product.reference }}"></option>{% endfor %}
+        </datalist>
+
+        <div class="vendors-buttons">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-check" aria-hidden="true"></i>Save bill and add stock</button>
+            <a href="{{ url_for('vendors.bill_list') }}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+
+    <template id="line-template">{{ line_row('__N__', {}) }}</template>
+</div>
+
+<script>
+(function () {
+    "use strict";
+
+    var VENDOR_TAX = {
+        {% for vendor in vendors %}{{ vendor.reference|tojson }}: {{ vendor.tax_type|tojson }}{{ "," if not loop.last }}
+        {% endfor %}
+    };
+    var CATALOG = {
+        {% for product in catalog %}{{ product.reference|tojson }}: { name: {{ ([product.product_name, product.brand, product.model]|select|join(' · '))|tojson }}, gst: {{ (product.gst_percent|string if product.gst_percent is not none else '')|tojson }} }{{ "," if not loop.last }}
+        {% endfor %}
+    };
+
+    var form = document.getElementById("bill-form");
+    var lines = document.getElementById("bill-lines");
+    var taxType = document.getElementById("tax_type");
+    var money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+
+    // Amounts in paise, rounded half up, as the server does.
+    function paise(text) {
+        var value = String(text || "").replace(/[,₹\s]/g, "");
+        if (!/^[-+]?\d+(\.\d{1,2})?$/.test(value)) return null;
+        var negative = value.charAt(0) === "-";
+        var parts = value.replace(/^[-+]/, "").split(".");
+        var amount = parseInt(parts[0], 10) * 100 + parseInt(((parts[1] || "") + "00").slice(0, 2), 10);
+        return negative ? -amount : amount;
+    }
+    function divideHalfUp(numerator, denominator) {
+        return Math.floor((2 * numerator + denominator) / (2 * denominator));
+    }
+    function show(amount) {
+        return amount === null ? "—" : money.format(amount / 100);
+    }
+
+    function refresh() {
+        var type = taxType.value;
+        var totals = { taxable: 0, cgst: 0, sgst: 0, igst: 0 };
+        var complete = true;
+        lines.querySelectorAll("[data-line]").forEach(function (row, index) {
+            row.querySelector("[data-number]").textContent = String(index + 1);
+            var kind = row.querySelector("[data-kind-select]").value;
+            row.setAttribute("data-kind", kind);
+            row.querySelector('[data-field="product"]').hidden = kind !== "product";
+            row.querySelector('[data-field="gst"]').hidden = type === "NONE";
+            row.querySelector('[name$="-quantity"]').placeholder = kind === "charge" ? "1" : "";
+
+            var quantityText = row.querySelector('[name$="-quantity"]').value.trim();
+            var quantity = /^\d{1,7}$/.test(quantityText) ? parseInt(quantityText, 10) : (kind === "charge" && !quantityText ? 1 : null);
+            var rate = paise(row.querySelector('[name$="-unit_price"]').value);
+            var gstRate = type === "NONE" ? 0 : paise(row.querySelector("[data-gst]").value.replace("%", ""));
+            var cell = row.querySelector("[data-line-total]");
+            if (quantity === null || rate === null || rate < 0 || gstRate === null || gstRate < 0) {
+                cell.textContent = "—";
+                complete = false;
+                return;
+            }
+            var taxable = quantity * rate;
+            var gst = divideHalfUp(taxable * gstRate, 10000);
+            if (type === "CGST_SGST") {
+                var cgst = divideHalfUp(gst, 2);
+                totals.cgst += cgst;
+                totals.sgst += gst - cgst;
+            } else {
+                totals.igst += gst;
+            }
+            totals.taxable += taxable;
+            cell.textContent = show(taxable + gst);
+        });
+
+        var roundOffText = document.getElementById("round_off").value.trim();
+        var roundOff = roundOffText ? paise(roundOffText) : 0;
+        if (roundOff === null) complete = false;
+        form.querySelectorAll("[data-gst-row]").forEach(function (element) {
+            var row = element.getAttribute("data-gst-row");
+            element.hidden = row === "igst" ? type !== "IGST" : type !== "CGST_SGST";
+        });
+        var ready = complete && type;
+        ["taxable", "cgst", "sgst", "igst"].forEach(function (name) {
+            form.querySelector('[data-total="' + name + '"]').textContent = ready ? show(totals[name]) : "—";
+        });
+        form.querySelector('[data-total="round_off"]').textContent = roundOff === null ? "—" : show(roundOff);
+        form.querySelector('[data-total="grand"]').textContent = ready && roundOff !== null
+            ? show(totals.taxable + totals.cgst + totals.sgst + totals.igst + roundOff) : "—";
+    }
+
+    function nextNumber() {
+        var highest = 0;
+        lines.querySelectorAll("[data-line]").forEach(function (row) {
+            highest = Math.max(highest, parseInt(row.getAttribute("data-line"), 10) || 0);
+        });
+        return highest + 1;
+    }
+
+    document.getElementById("add-line").addEventListener("click", function () {
+        var html = document.getElementById("line-template").innerHTML.split("__N__").join(String(nextNumber()));
+        lines.insertAdjacentHTML("beforeend", html);
+        refresh();
+        lines.lastElementChild.querySelector("select").focus();
+    });
+
+    form.addEventListener("click", function (event) {
+        var button = event.target.closest("[data-remove]");
+        if (!button) return;
+        if (lines.children.length === 1) {
+            window.alert("A bill needs at least one line.");
+            return;
+        }
+        button.closest("[data-line]").remove();
+        refresh();
+    });
+
+    // Picking a vendor suggests the GST type, if none is chosen yet.
+    document.getElementById("vendor").addEventListener("change", function (event) {
+        var suggested = VENDOR_TAX[event.target.value];
+        if (suggested && !taxType.value) taxType.value = suggested;
+        refresh();
+    });
+
+    // Picking a product fills an empty description and GST rate.
+    lines.addEventListener("change", function (event) {
+        if (event.target.hasAttribute("data-catalog")) {
+            var product = CATALOG[event.target.value];
+            if (product) {
+                var row = event.target.closest("[data-line]");
+                var description = row.querySelector("[data-fill]");
+                var gst = row.querySelector("[data-gst]");
+                if (!description.value.trim()) description.value = product.name;
+                if (!gst.value.trim() && product.gst) gst.value = product.gst.replace(/\.00$/, "");
+            }
+        }
+        refresh();
+    });
+
+    form.addEventListener("input", refresh);
+    taxType.addEventListener("change", refresh);
+    refresh();
+})();
+</script>
+{% endblock %}

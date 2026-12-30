@@ -25,7 +25,8 @@ GeM orders - Employee Portal - Sridevi Enterprises
             <span class="gem-muted">{{ total_orders }} {{ 'order' if total_orders == 1 else 'orders' }}</span>
         </div>
         <div class="gem-buttons">
-            <a href="{{ url_for('gem.add_order') }}" class="btn btn-primary"><i class="fas fa-plus" aria-hidden="true"></i>Add GeM order</a>
+            <a href="{{ url_for('gem.upload_contract') }}" class="btn btn-primary"><i class="fas fa-file-pdf" aria-hidden="true"></i>Upload contract PDF</a>
+            <a href="{{ url_for('gem.add_order') }}" class="btn btn-outline-primary"><i class="fas fa-plus" aria-hidden="true"></i>Type in an order</a>
         </div>
     </div>
 

@@ -75,6 +75,33 @@ def parse_gst_percent(raw: str) -> tuple[Decimal | None, str | None]:
     return gst_percent, None
 
 
+# A product picked from a portal product box (GeM order lines, vendor bill
+# lines) ends in "[#<Catalog.id>]"; the server reads the id from there and
+# re-checks the product is active.
+CATALOG_REF = re.compile(r"\[#(\d+)\]\s*$")
+
+
+def catalog_reference(product: dict[str, Any]) -> str:
+    """The text shown in a product box for one product; ends in [#id]."""
+
+    parts = [product.get("product_name") or "", product.get("brand") or "", product.get("model") or ""]
+    return " · ".join(part for part in parts if part) + f" [#{product['id']}]"
+
+
+def get_catalog_choices() -> list[dict[str, Any]]:
+    """Active products for a portal product box, each with its reference text."""
+
+    products = fetch_all("""
+        SELECT id, product_name, brand, model, gst_percent, stock_quantity
+        FROM Catalog
+        WHERE IsActive = 1 AND product_name IS NOT NULL AND product_name <> ''
+        ORDER BY product_name, brand, model, id;
+    """)
+    for product in products:
+        product["reference"] = catalog_reference(product)
+    return products
+
+
 _PLACEHOLDER_IMAGE = "images/placeholder.png"
 _SORT_OPTIONS = {
     "newest": "id DESC",

@@ -57,3 +57,7 @@ build/
 scripts/Catalog.csv
 scripts/Catalog_with_departments.csv
 Vendor_Management_Questionnaire.docx
+# GeM contracts carry buyers' names, phones and emails. Uploaded ones live in
+# instance/gem_documents/ (ignored above); never commit a sample either.
+GEMC-*.pdf
+*GeM*Questionnaire*.docx

@@ -1,0 +1,53 @@
+{#
+=========================================================
+Project : Sridevi Enterprises
+File    : gem_contract_upload.html
+Purpose : Upload a GeM contract PDF. The next page is the order form,
+          filled in from the contract, to check before saving.
+
+Author  : Srikar
+=========================================================
+#}
+{% extends "layout/portal.html" %}
+
+{% block title %}
+Upload GeM contract - Employee Portal - Sridevi Enterprises
+{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gem.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="gem gem-upload">
+    <a href="{{ url_for('gem.order_list') }}" class="gem-back"><i class="fas fa-arrow-left" aria-hidden="true"></i>All GeM orders</a>
+    <div class="gem-head">
+        <div>
+            <h1>Upload GeM contract</h1>
+            <span class="gem-muted">The order is filled in from the contract for you to check. Nothing is saved until you confirm.</span>
+        </div>
+    </div>
+
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+
+    <form method="POST" enctype="multipart/form-data" class="gem-card">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="contract" class="form-label">Contract PDF</label>
+        <input type="file" id="contract" name="contract" accept="application/pdf,.pdf" class="form-control{% if error %} is-invalid{% endif %}" required aria-describedby="contract-hint">
+        <div class="form-text" id="contract-hint">The contract (GEMC-…) as downloaded from the GeM portal, up to {{ max_mb }} MB. Scanned or printed-and-scanned copies cannot be read.</div>
+        <div class="gem-buttons mt-3">
+            <button type="submit" class="btn btn-primary"><i class="fas fa-upload" aria-hidden="true"></i>Read contract</button>
+            <a href="{{ url_for('gem.add_order') }}" class="btn btn-outline-secondary">Type it in instead</a>
+        </div>
+    </form>
+
+    <section class="gem-card">
+        <h2>What is read from the contract</h2>
+        <ul class="mb-0">
+            <li>Contract number and date, how it was won, buyer organisation and contact, paying authority.</li>
+            <li>Each product with brand, model, quantity, unit price and MRP, and each consignee with its delivery dates.</li>
+            <li>The GST rate is not printed on GeM contracts. It is filled in when the product has been linked to a Sridevi product on an earlier order; otherwise enter it.</li>
+        </ul>
+    </section>
+</div>
+{% endblock %}

@@ -2,7 +2,7 @@
 =========================================================
 Project : Sridevi Enterprises
 File    : vendors.css
-Purpose : Vendor list, details, form and import pages.
+Purpose : Vendor list, details, form and import pages, and vendor bills.
 
 Author  : Srikar
 =========================================================
@@ -236,5 +236,120 @@ Author  : Srikar
 
     .vendors-stack td:empty {
         display: none;
+    }
+}
+
+/* ---------- Vendor bills ---------- */
+
+.bills-amount {
+    text-align: right;
+}
+
+.vendors-table th.bills-amount,
+.vendors-table td.bills-amount {
+    padding-right: 0;
+    padding-left: 0.75rem;
+}
+
+.bills-cancelled {
+    display: inline-block;
+    padding: 0.1rem 0.55rem;
+    border-radius: 999px;
+    background: #FBEAEA;
+    color: #9B1C1C;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.5;
+    vertical-align: middle;
+}
+
+.bills-line {
+    margin-bottom: 1rem;
+    padding: 1rem;
+    border: 1px solid #DDE3EC;
+    border-radius: 10px;
+    background: #F8FAFC;
+}
+
+.bills-line-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.bills-line-head h3 {
+    font: 600 1rem/1.4 'Poppins', sans-serif;
+}
+
+.bills-line-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.9rem 1.1rem;
+}
+
+.bills-line-grid .vendors-form-wide {
+    grid-column: span 3;
+}
+
+.bills-line-amount {
+    margin-left: auto;
+    white-space: nowrap;
+}
+
+.bills-totals {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    max-width: 420px;
+    margin: 0 0 1rem;
+}
+
+.bills-totals dt,
+.bills-totals dd {
+    margin: 0;
+    padding: 0.4rem 0;
+    font-weight: 400;
+}
+
+.bills-totals dd {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.bills-totals .bills-grand {
+    border-top: 1px solid #1B2433;
+    font-weight: 600;
+    font-size: 1.1rem;
+}
+
+.bills-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 1.25rem;
+}
+
+@media (max-width: 1000px) {
+    .bills-line-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .bills-line-grid .vendors-form-wide {
+        grid-column: 1 / -1;
+    }
+
+    .bills-columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .vendors-stack td.bills-amount {
+        padding-left: 0;
+        text-align: left;
+    }
+}
+
+@media (max-width: 480px) {
+    .bills-line-grid {
+        grid-template-columns: minmax(0, 1fr);
     }
 }

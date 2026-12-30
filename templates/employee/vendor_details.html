@@ -2,7 +2,8 @@
 =========================================================
 Project : Sridevi Enterprises
 File    : vendor_details.html
-Purpose : One vendor. Bank and UPI details are only sent to Admins.
+Purpose : One vendor. Bank and UPI details, and the vendor's bills,
+          are only sent to Admins.
 
 Author  : Srikar
 =========================================================
@@ -66,6 +67,20 @@ Author  : Srikar
             {{ row('IFSC', vendor.bank_ifsc) }}
             {{ row('UPI ID', vendor.upi_id) }}
         </dl>
+    </section>
+
+    <section class="vendors-card">
+        <div class="vendors-head mb-2">
+            <h2 class="mb-0">Bills</h2>
+            <a href="{{ url_for('vendors.add_bill', vendor_id=vendor.vendor_id) }}" class="btn btn-primary"><i class="fas fa-plus" aria-hidden="true"></i>Add bill</a>
+        </div>
+        <p class="vendors-muted">Only admins can see these.</p>
+        {% if bills %}
+        {% with hide_vendor = true %}{% include "admin/_vendor_bill_rows.html" %}{% endwith %}
+        {% if bills|length == recent_bills %}<p class="mt-3 mb-0"><a href="{{ url_for('vendors.bill_list', search=vendor.vendor_name) }}">See all bills from this vendor</a></p>{% endif %}
+        {% else %}
+        <p class="mb-0">No bills from this vendor yet.</p>
+        {% endif %}
     </section>
     {% endif %}
 </div>

@@ -9,3 +9,6 @@ playwright==1.49.1
 
 # Vendor list Excel import (services/vendor_import_service.py)
 openpyxl==3.1.5
+
+# GeM contract PDF import (services/gem_contract_parser.py); brings pdfminer.six and pypdfium2
+pdfplumber==0.11.11

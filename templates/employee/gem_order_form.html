@@ -11,6 +11,10 @@ Purpose : Add or edit a GeM order: order and buyer details, one or more
           the page; JavaScript only adds/removes rows and keeps each line's
           consignee list in step.
 
+          When `contract` is set, the form was filled in from an uploaded
+          GeM contract PDF: it shows what to check and posts the upload's
+          token so the PDF is kept with the order.
+
 Author  : Srikar
 =========================================================
 #}
@@ -85,7 +89,9 @@ Author  : Srikar
         {{ input(p ~ 'model', p ~ 'model', 'Model / part number', row.model, errors[p ~ 'model'], maximum=255, attrs='data-fill="model"') }}
         {{ input(p ~ 'gem_catalogue_id', p ~ 'gem_catalogue_id', 'GeM catalogue ID', row.gem_catalogue_id, errors[p ~ 'gem_catalogue_id'], maximum=60) }}
         {{ input(p ~ 'quantity', p ~ 'quantity', 'Quantity', row.quantity, errors[p ~ 'quantity'], maximum=9, required=true, attrs='inputmode="numeric"') }}
+        {{ input(p ~ 'unit', p ~ 'unit', 'Unit', row.unit, errors[p ~ 'unit'], maximum=30, hint='For example: pieces') }}
         {{ input(p ~ 'unit_price', p ~ 'unit_price', 'Unit price incl. GST (₹)', row.unit_price, errors[p ~ 'unit_price'], maximum=16, required=true, attrs='inputmode="decimal"') }}
+        {{ input(p ~ 'mrp', p ~ 'mrp', 'MRP (₹)', row.mrp, errors[p ~ 'mrp'], maximum=16, attrs='inputmode="decimal"') }}
         {{ input(p ~ 'gst_percent', p ~ 'gst_percent', 'GST rate (%)', row.gst_percent, errors[p ~ 'gst_percent'], maximum=6, required=true, attrs='inputmode="decimal" data-fill="gst_percent"') }}
         <div data-consignee-field>
             <label for="{{ p }}consignee" class="form-label">Goes to</label>
@@ -96,6 +102,8 @@ Author  : Srikar
             </select>
             {% if errors[p ~ 'consignee'] %}<div class="invalid-feedback d-block">{{ errors[p ~ 'consignee'] }}</div>{% endif %}
         </div>
+        {{ input(p ~ 'delivery_start', p ~ 'delivery_start', 'Delivery start', row.delivery_start, errors[p ~ 'delivery_start'], type='date', maximum=10) }}
+        {{ input(p ~ 'delivery_by', p ~ 'delivery_by', 'Deliver by', row.delivery_by, errors[p ~ 'delivery_by'], type='date', maximum=10) }}
         {{ input(p ~ 'warranty', p ~ 'warranty', 'Warranty', row.warranty, errors[p ~ 'warranty'], maximum=100, hint='For example: 3 years onsite') }}
         <div class="form-check align-self-center">
             <input type="checkbox" id="{{ p }}installation_required" name="{{ p }}installation_required" value="1" class="form-check-input"{% if row.installation_required %} checked{% endif %}>
@@ -112,9 +120,28 @@ Author  : Srikar
     <div class="gem-head">
         <div>
             <h1>{{ 'Edit GeM order' if order else 'Add GeM order' }}</h1>
-            <span class="gem-muted">Copy the details from the GeM order / contract downloaded from the GeM portal.</span>
+            <span class="gem-muted">{% if contract %}Filled in from the contract PDF. Check every field against it before saving.{% else %}Copy the details from the GeM order / contract downloaded from the GeM portal.{% endif %}</span>
         </div>
+        {% if not order and not contract %}
+        <div class="gem-buttons">
+            <a href="{{ url_for('gem.upload_contract') }}" class="btn btn-outline-primary"><i class="fas fa-file-pdf" aria-hidden="true"></i>Read from contract PDF instead</a>
+        </div>
+        {% endif %}
     </div>
+
+    {% if contract %}
+    <section class="gem-card gem-contract" aria-labelledby="contract-heading">
+        <h2 id="contract-heading"><i class="fas fa-file-pdf" aria-hidden="true"></i>Read from {{ contract.name }}</h2>
+        <p><a href="{{ url_for('gem.pending_contract_file', token=contract.token) }}" target="_blank" rel="noopener">Open the PDF in a new tab</a> to compare. Nothing is saved until you press Add order; the PDF is then kept with the order.</p>
+        {% if contract.duplicate %}
+        <div class="alert alert-warning mb-2">This contract is already in the system as <a href="{{ url_for('gem.order_details', order_id=contract.duplicate.GemOrderID) }}">GeM order {{ contract.duplicate.OrderNumber }}</a>. It cannot be added twice.</div>
+        {% endif %}
+        {% if contract.notes %}
+        <h3>Check these</h3>
+        <ul class="mb-0">{% for note in contract.notes %}<li>{{ note }}</li>{% endfor %}</ul>
+        {% endif %}
+    </section>
+    {% endif %}
 
     {% if errors %}
     <div class="alert alert-danger" role="alert">
@@ -124,8 +151,9 @@ Author  : Srikar
     </div>
     {% endif %}
 
-    <form method="POST" id="gem-order-form" novalidate>
+    <form method="POST" id="gem-order-form"{% if contract %} action="{{ url_for('gem.add_order') }}"{% endif %} novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if contract %}<input type="hidden" name="contract_token" value="{{ contract.token }}">{% endif %}
         <input type="hidden" name="updated_at" value="{{ updated_at }}">
 
         <section class="gem-card">
@@ -161,10 +189,28 @@ Author  : Srikar
                 {{ field('buyer_name', 'Buyer name', maximum=150, required=true) }}
                 {{ field('buyer_designation', 'Designation') }}
                 {{ field('buyer_gem_user_id', 'Buyer GeM user ID') }}
-                {{ field('buyer_organisation', 'Organisation / department / ministry', maximum=255, wide=true) }}
+                {{ field('buyer_organisation', 'Organisation name', maximum=255, wide=true) }}
+                {{ field('buyer_org_type', 'Organisation type', hint='For example: Central Government') }}
+                {{ field('buyer_ministry', 'Ministry', maximum=255) }}
+                {{ field('buyer_department', 'Department', maximum=255) }}
+                {{ field('buyer_office_zone', 'Office zone', maximum=255) }}
                 {{ field('buyer_phone', 'Phone', type='tel', maximum=25) }}
                 {{ field('buyer_email', 'Email', type='email') }}
                 {{ field('buyer_gstin', 'GSTIN', maximum=20) }}
+                {{ field('buyer_address', 'Address', maximum=500, wide=true, rows=2) }}
+            </div>
+        </section>
+
+        <section class="gem-card">
+            <h2>Paying authority</h2>
+            <p class="gem-muted">Who pays the invoice, as on the contract.</p>
+            <div class="gem-form-grid">
+                {{ field('paying_role', 'Role', maximum=50, hint='For example: PAO') }}
+                {{ field('paying_mode', 'Payment mode', maximum=50) }}
+                {{ field('paying_designation', 'Designation', maximum=150) }}
+                {{ field('paying_email', 'Email', type='email') }}
+                {{ field('paying_gstin', 'GSTIN', maximum=20) }}
+                {{ field('paying_address', 'Address', maximum=500, wide=true, rows=2) }}
             </div>
         </section>
 

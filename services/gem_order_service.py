@@ -34,7 +34,13 @@ from mysql.connector import errorcode
 from database.db import fetch_all, fetch_one, transaction
 from services import gst_service
 from services.gem_access_service import get_assignable_users
-from services.product_service import parse_gst_percent, parse_price
+from services.product_service import (  # noqa: F401  (catalog_reference/get_catalog_choices are used via this module too)
+    CATALOG_REF as _CATALOG_REF,
+    catalog_reference,
+    get_catalog_choices,
+    parse_gst_percent,
+    parse_price,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -110,7 +116,20 @@ ORDER_FIELDS = {
     "buyer_phone": ("BuyerPhone", "Buyer phone", 20),
     "buyer_email": ("BuyerEmail", "Buyer email", 100),
     "buyer_gstin": ("BuyerGSTIN", "Buyer GSTIN", 15),
+    # Printed on GeM contracts (migration 026); optional for hand-entered orders.
+    "buyer_org_type": ("BuyerOrgType", "Organisation type", 100),
+    "buyer_ministry": ("BuyerMinistry", "Ministry", 255),
+    "buyer_department": ("BuyerDepartment", "Department", 255),
+    "buyer_office_zone": ("BuyerOfficeZone", "Office zone", 255),
+    "buyer_address": ("BuyerAddress", "Buyer address", 500),
+    "paying_role": ("PayingRole", "Paying authority role", 50),
+    "paying_mode": ("PayingMode", "Payment mode", 50),
+    "paying_designation": ("PayingDesignation", "Paying authority designation", 150),
+    "paying_email": ("PayingEmail", "Paying authority email", 100),
+    "paying_gstin": ("PayingGSTIN", "Paying authority GSTIN", 15),
+    "paying_address": ("PayingAddress", "Paying authority address", 500),
 }
+SOURCES = ("Manual", "Contract PDF")
 _DATE_FIELDS = {"order_date": ("OrderDate", "Order date"), "delivery_due_date": ("DeliveryDueDate", "Delivery due date")}
 
 CONSIGNEE_FIELDS = {
@@ -132,11 +151,13 @@ ITEM_TEXT_FIELDS = {
     "brand": ("Brand", "Brand / OEM", 255),
     "model": ("Model", "Model / part number", 255),
     "warranty": ("Warranty", "Warranty", 100),
+    "unit": ("Unit", "Unit", 30),
 }
+_ITEM_DATE_FIELDS = {"delivery_start": ("DeliveryStart", "Delivery start"),
+                     "delivery_by": ("DeliveryBy", "Deliver by")}
 
 MAX_ROWS = 100
 _ROW_KEY = re.compile(r"^(consignee|item)-(\d{1,3})-([a-z_]+)$")
-_CATALOG_REF = re.compile(r"\[#(\d+)\]\s*$")
 _EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _PHONE_PATTERN = re.compile(r"^\+?\d{7,15}$")
 _PIN_PATTERN = re.compile(r"^[1-9]\d{5}$")
@@ -168,27 +189,6 @@ def _parse_date(raw: str) -> date | None:
         return None
 
 
-def catalog_reference(product: dict[str, Any]) -> str:
-    """The text shown in a line's Sridevi product box; ends in [#id]."""
-
-    parts = [product.get("product_name") or "", product.get("brand") or "", product.get("model") or ""]
-    return " · ".join(part for part in parts if part) + f" [#{product['id']}]"
-
-
-def get_catalog_choices() -> list[dict[str, Any]]:
-    """Active Sridevi products, for linking an order line to the catalog."""
-
-    products = fetch_all("""
-        SELECT id, product_name, brand, model, gst_percent
-        FROM Catalog
-        WHERE IsActive = 1 AND product_name IS NOT NULL AND product_name <> ''
-        ORDER BY product_name, brand, model, id;
-    """)
-    for product in products:
-        product["reference"] = catalog_reference(product)
-    return products
-
-
 def _rows(form: Any, kind: str) -> list[tuple[int, dict[str, str]]]:
     """Group submitted '<kind>-<n>-<field>' values by n, in n order, skipping blank rows."""
 
@@ -216,6 +216,7 @@ def validate_order(form: Any) -> tuple[dict[str, Any], dict[str, str]]:
 
     data["buyer_phone"] = _clean_phone(data["buyer_phone"])
     data["buyer_gstin"] = re.sub(r"\s", "", data["buyer_gstin"]).upper()
+    data["paying_gstin"] = re.sub(r"\s", "", data["paying_gstin"]).upper()
     data["order_number"] = re.sub(r"\s+", "", data["order_number"]).upper()
 
     for name, message in (("order_number", "Enter the GeM order number."), ("buyer_name", "Enter the buyer's name.")):
@@ -229,6 +230,10 @@ def validate_order(form: Any) -> tuple[dict[str, Any], dict[str, str]]:
         errors["buyer_email"] = "Enter a valid email address."
     if data["buyer_gstin"] and not gst_service.is_valid_gstin(data["buyer_gstin"]):
         errors["buyer_gstin"] = "Enter a valid 15-character GSTIN, or leave it empty."
+    if data["paying_email"] and not _EMAIL_PATTERN.match(data["paying_email"]):
+        errors["paying_email"] = "Enter a valid email address."
+    if data["paying_gstin"] and not gst_service.is_valid_gstin(data["paying_gstin"]):
+        errors["paying_gstin"] = "Enter a valid 15-character GSTIN, or leave it empty."
     for name, (_, label, maximum) in ORDER_FIELDS.items():
         if name not in errors and len(data[name]) > maximum:
             errors[name] = f"{label} must be {maximum} characters or fewer."
@@ -317,7 +322,23 @@ def _validate_items(form: Any, positions: dict[str, int], consignee_count: int,
             "gst_percent": raw.get("gst_percent", ""),
             "installation_required": raw.get("installation_required") == "1",
             "product_id": None,
+            "mrp": raw.get("mrp", ""),
+            "mrp_value": None,
         })
+        if row["mrp"]:
+            mrp, problem = parse_price(row["mrp"], allow_zero=False)
+            if problem:
+                errors[key + "mrp"] = problem
+            else:
+                row["mrp_value"] = mrp
+        for name, (_, label) in _ITEM_DATE_FIELDS.items():
+            row[name] = raw.get(name, "")
+            row[name + "_value"] = _parse_date(row[name]) if row[name] else None
+            if row[name] and row[name + "_value"] is None:
+                errors[key + name] = f"Enter the {label.lower()} date as a date."
+        if (row["delivery_start_value"] and row["delivery_by_value"]
+                and row["delivery_by_value"] < row["delivery_start_value"]):
+            errors[key + "delivery_by"] = "The deliver-by date cannot be before the delivery start."
 
         if row["catalog"]:
             match = _CATALOG_REF.search(row["catalog"])
@@ -408,11 +429,24 @@ def _insert_lines(cursor, order_id: int, data: dict[str, Any]) -> None:
         cursor.execute(f"""
             INSERT INTO GemOrderItems
                 (GemOrderID, ConsigneeID, Position, ProductID, {", ".join(text)},
-                 Quantity, UnitPrice, GSTPercent, InstallationRequired)
-            VALUES (%s, %s, %s, %s, {", ".join(["%s"] * len(text))}, %s, %s, %s, %s);
+                 Quantity, UnitPrice, MRP, GSTPercent, InstallationRequired, DeliveryStart, DeliveryBy)
+            VALUES (%s, %s, %s, %s, {", ".join(["%s"] * len(text))}, %s, %s, %s, %s, %s, %s, %s);
         """, (order_id, consignee_ids[row["consignee"]], position, row["product_id"], *text.values(),
-              int(row["quantity"]), row["unit_price_value"], row["gst_percent_value"],
-              1 if row["installation_required"] else 0))
+              int(row["quantity"]), row["unit_price_value"], row["mrp_value"], row["gst_percent_value"],
+              1 if row["installation_required"] else 0, row["delivery_start_value"], row["delivery_by_value"]))
+
+
+def _remember_product_links(cursor, items: list[dict[str, Any]], user_id: int) -> None:
+    """Remember which Sridevi product each GeM catalogue id is, for the next contract."""
+
+    for row in items:
+        if row["product_id"] and row["gem_catalogue_id"]:
+            cursor.execute("""
+                INSERT INTO GemProductLinks (GemCatalogueID, ProductID, UpdatedBy, UpdatedAt)
+                VALUES (%s, %s, %s, UTC_TIMESTAMP())
+                ON DUPLICATE KEY UPDATE ProductID = VALUES(ProductID), UpdatedBy = VALUES(UpdatedBy),
+                                        UpdatedAt = VALUES(UpdatedAt);
+            """, (row["gem_catalogue_id"], row["product_id"], user_id))
 
 
 def _execute_order_write(cursor, query: str, params) -> None:
@@ -426,21 +460,37 @@ def _execute_order_write(cursor, query: str, params) -> None:
         raise
 
 
-def create_order(data: dict[str, Any], user_id: int, ip: str | None) -> int:
-    """Insert an order with its consignees and items; return its GemOrderID."""
+def create_order(data: dict[str, Any], user_id: int, ip: str | None, source: str = "Manual",
+                 document: dict[str, Any] | None = None) -> int:
+    """
+    Insert an order with its consignees and items; return its GemOrderID.
+    `document` (from gem_contract_service) records the contract PDF the
+    order was read from, in the same transaction.
+    """
 
+    if source not in SOURCES:
+        raise ValueError(f"Unknown order source {source!r}")
     values = _order_values(data)
     with transaction() as conn:
         cursor = conn.cursor()
         try:
             _execute_order_write(cursor, f"""
                 INSERT INTO GemOrders ({", ".join(values)}, Status, Source, CreatedBy, CreatedAt, UpdatedBy, UpdatedAt)
-                VALUES ({", ".join(["%s"] * len(values))}, %s, 'Manual', %s, UTC_TIMESTAMP(), %s, UTC_TIMESTAMP());
-            """, (*values.values(), FIRST_STATUS, user_id, user_id))
+                VALUES ({", ".join(["%s"] * len(values))}, %s, %s, %s, UTC_TIMESTAMP(), %s, UTC_TIMESTAMP());
+            """, (*values.values(), FIRST_STATUS, source, user_id, user_id))
             order_id = cursor.lastrowid
             _insert_lines(cursor, order_id, data)
-            _log(cursor, order_id, "created", user_id, ip, new_status=FIRST_STATUS,
-                 detail=f"{len(data['consignees'])} consignee(s), {len(data['items'])} product line(s)")
+            _remember_product_links(cursor, data["items"], user_id)
+            detail = f"{len(data['consignees'])} consignee(s), {len(data['items'])} product line(s)"
+            if document:
+                cursor.execute("""
+                    INSERT INTO GemOrderDocuments
+                        (GemOrderID, DocType, OriginalName, StoredName, SizeBytes, SHA256, UploadedBy, UploadedAt)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, UTC_TIMESTAMP());
+                """, (order_id, document["doc_type"], document["original_name"], document["stored_name"],
+                      document["size"], document["sha256"], user_id))
+                detail += f"; read from {document['original_name']}"
+            _log(cursor, order_id, "created", user_id, ip, new_status=FIRST_STATUS, detail=detail)
             return order_id
         finally:
             cursor.close()
@@ -520,7 +570,8 @@ def update_order(order_id: int, data: dict[str, Any], expected_updated_at: str, 
                 changes.append(f"Consignees updated ({len(old_c)} → {len(new_c)})")
 
             item_fields = ("ProductID", "GemCatalogueID", "ProductName", "Brand", "Model", "Quantity",
-                           "UnitPrice", "GSTPercent", "Warranty", "InstallationRequired", "ConsigneePosition")
+                           "UnitPrice", "GSTPercent", "Warranty", "InstallationRequired", "ConsigneePosition",
+                           "Unit", "MRP", "DeliveryStart", "DeliveryBy")
             old_i = _lines_signature(old_items, item_fields)
             new_i = _lines_signature([{
                 "ProductID": row["product_id"], "GemCatalogueID": row["gem_catalogue_id"],
@@ -528,7 +579,8 @@ def update_order(order_id: int, data: dict[str, Any], expected_updated_at: str, 
                 "Quantity": int(row["quantity"]), "UnitPrice": row["unit_price_value"],
                 "GSTPercent": row["gst_percent_value"], "Warranty": row["warranty"],
                 "InstallationRequired": 1 if row["installation_required"] else 0,
-                "ConsigneePosition": row["consignee"],
+                "ConsigneePosition": row["consignee"], "Unit": row["unit"], "MRP": row["mrp_value"],
+                "DeliveryStart": row["delivery_start_value"], "DeliveryBy": row["delivery_by_value"],
             } for row in data["items"]], item_fields)
             if old_i != new_i:
                 changes.append(f"Products updated ({len(old_i)} → {len(new_i)} line(s))")
@@ -545,6 +597,7 @@ def update_order(order_id: int, data: dict[str, Any], expected_updated_at: str, 
                 cursor.execute("DELETE FROM GemOrderItems WHERE GemOrderID = %s;", (order_id,))
                 cursor.execute("DELETE FROM GemOrderConsignees WHERE GemOrderID = %s;", (order_id,))
                 _insert_lines(cursor, order_id, data)
+                _remember_product_links(cursor, data["items"], user_id)
             _log(cursor, order_id, "edited", user_id, ip, detail="\n".join(changes))
             return True
         finally:
@@ -788,6 +841,11 @@ def get_order(order_id: int, today: date | None = None) -> dict[str, Any] | None
         SELECT a.*, {_PERSON.format('a.UserID')} AS PersonName
         FROM GemOrderActivity a WHERE a.GemOrderID = %s ORDER BY a.CreatedAt DESC, a.ActivityID DESC;
     """, (order_id,))
+    order["documents"] = fetch_all(f"""
+        SELECT d.DocumentID, d.DocType, d.OriginalName, d.SizeBytes, d.UploadedAt,
+               {_PERSON.format('d.UploadedBy')} AS PersonName
+        FROM GemOrderDocuments d WHERE d.GemOrderID = %s ORDER BY d.DocumentID;
+    """, (order_id,))
     order["notes"] = fetch_all(f"""
         SELECT n.*, {_PERSON.format('n.UserID')} AS PersonName
         FROM GemOrderNotes n WHERE n.GemOrderID = %s ORDER BY n.CreatedAt DESC, n.NoteID DESC;
@@ -825,6 +883,9 @@ def order_to_form(order: dict[str, Any]) -> dict[str, Any]:
             "gst_percent": format_percent(item["GSTPercent"]),
             "installation_required": bool(item["InstallationRequired"]),
             "consignee": item["ConsigneePosition"],
+            "mrp": str(item["MRP"]) if item["MRP"] is not None else "",
+            "delivery_start": item["DeliveryStart"].isoformat() if item["DeliveryStart"] else "",
+            "delivery_by": item["DeliveryBy"].isoformat() if item["DeliveryBy"] else "",
         })
         data["items"].append(row)
     return data

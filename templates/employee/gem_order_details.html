@@ -67,13 +67,46 @@ GeM order {{ order.OrderNumber }} - Employee Portal - Sridevi Enterprises
                 <dl class="gem-details">
                     {{ row('Name', order.BuyerName) }}
                     {{ row('Designation', order.BuyerDesignation) }}
-                    {{ row('Organisation / department', order.BuyerOrganisation) }}
+                    {{ row('Organisation', order.BuyerOrganisation) }}
+                    {% if order.BuyerOrgType or order.BuyerMinistry or order.BuyerDepartment or order.BuyerOfficeZone %}
+                    {{ row('Organisation type', order.BuyerOrgType) }}
+                    {{ row('Ministry', order.BuyerMinistry) }}
+                    {{ row('Department', order.BuyerDepartment) }}
+                    {{ row('Office zone', order.BuyerOfficeZone) }}
+                    {% endif %}
                     {{ row('GeM user ID', order.BuyerGemUserID) }}
                     <dt>Phone</dt><dd>{% if order.BuyerPhone %}<a href="tel:{{ order.BuyerPhone }}">{{ order.BuyerPhone }}</a>{% else %}—{% endif %}</dd>
                     <dt>Email</dt><dd>{% if order.BuyerEmail %}<a href="mailto:{{ order.BuyerEmail }}">{{ order.BuyerEmail }}</a>{% else %}—{% endif %}</dd>
                     {{ row('GSTIN', order.BuyerGSTIN) }}
+                    {% if order.BuyerAddress %}<dt>Address</dt><dd class="gem-pre">{{ order.BuyerAddress }}</dd>{% endif %}
                 </dl>
             </section>
+
+            {% if order.PayingRole or order.PayingDesignation or order.PayingEmail or order.PayingAddress %}
+            <section class="gem-card">
+                <h2>Paying authority</h2>
+                <dl class="gem-details">
+                    {{ row('Role', order.PayingRole) }}
+                    {{ row('Payment mode', order.PayingMode) }}
+                    {{ row('Designation', order.PayingDesignation) }}
+                    <dt>Email</dt><dd>{% if order.PayingEmail %}<a href="mailto:{{ order.PayingEmail }}">{{ order.PayingEmail }}</a>{% else %}—{% endif %}</dd>
+                    {{ row('GSTIN', order.PayingGSTIN) }}
+                    {% if order.PayingAddress %}<dt>Address</dt><dd class="gem-pre">{{ order.PayingAddress }}</dd>{% endif %}
+                </dl>
+            </section>
+            {% endif %}
+
+            {% if order.documents %}
+            <section class="gem-card">
+                <h2>Documents</h2>
+                <ul class="gem-documents">
+                    {% for document in order.documents %}
+                    <li><a href="{{ url_for('gem.order_document', order_id=order.GemOrderID, document_id=document.DocumentID) }}" target="_blank" rel="noopener"><i class="fas fa-file-pdf" aria-hidden="true"></i>{{ document.DocType }}: {{ document.OriginalName }}</a>
+                        <small class="gem-muted">{{ (document.SizeBytes / 1024)|round|int }} KB · {{ document.PersonName or '?' }}, {{ when(document.UploadedAt) }}</small></li>
+                    {% endfor %}
+                </ul>
+            </section>
+            {% endif %}
 
             <section class="gem-card">
                 <h2>{{ 'Consignee' if order.consignees|length == 1 else 'Consignees' }}</h2>
@@ -113,12 +146,14 @@ GeM order {{ order.OrderNumber }} - Employee Portal - Sridevi Enterprises
                                 {{ item.ProductName }}
                                 {% if item.Brand or item.Model %}<small>{{ [item.Brand, item.Model]|select|join(' · ') }}</small>{% endif %}
                                 {% if item.GemCatalogueID %}<small>GeM catalogue {{ item.GemCatalogueID }}</small>{% endif %}
+                                {% if item.MRP %}<small>MRP {{ money(item.MRP) }}</small>{% endif %}
+                                {% if item.DeliveryBy %}<small>Deliver {% if item.DeliveryStart %}{{ item.DeliveryStart.strftime('%d %b') }} – {% else %}by {% endif %}{{ item.DeliveryBy.strftime('%d %b %Y') }}</small>{% endif %}
                                 {% if item.ProductID %}<small>Sridevi product: <a href="{{ url_for('employee.product_details', product_id=item.ProductID) }}">{{ item.CatalogName }}</a>{% if not item.ProductActive %} (inactive){% endif %}</small>{% endif %}
                                 {% if item.Warranty %}<small>Warranty: {{ item.Warranty }}</small>{% endif %}
                                 {% if item.InstallationRequired %}<small>Installation required</small>{% endif %}
                             </td>
                             {% if order.consignees|length > 1 %}<td data-label="Consignee">{{ item.consignee.Position }}. {{ item.consignee.ConsigneeName }}</td>{% endif %}
-                            <td data-label="Qty" class="gem-num">{{ item.Quantity }}</td>
+                            <td data-label="Qty" class="gem-num">{{ item.Quantity }}{% if item.Unit %}<small>{{ item.Unit }}</small>{% endif %}</td>
                             <td data-label="Unit price" class="gem-num">{{ money(item.UnitPrice) }}</td>
                             <td data-label="GST" class="gem-num">{{ money(item.cgst_amount + item.sgst_amount + item.igst_amount) }}<small>{{ item.gst_label }}%{% if item.tax_type == 'CGST_SGST' %} CGST+SGST{% elif item.tax_type == 'IGST' %} IGST{% endif %}</small></td>
                             <td data-label="Total" class="gem-num">{{ money(item.line_total) }}</td>

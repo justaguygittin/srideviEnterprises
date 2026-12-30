@@ -340,3 +340,51 @@ Author  : Srikar
         display: none;
     }
 }
+
+/* Order form filled in from a contract PDF: what to check. */
+.gem .gem-contract {
+    border-color: #9DB6E3;
+    background: #F4F8FE;
+}
+
+.gem .gem-contract h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    overflow-wrap: anywhere;
+}
+
+.gem .gem-contract h3 {
+    margin: 0.75rem 0 0.4rem;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.gem .gem-contract li + li {
+    margin-top: 0.25rem;
+}
+
+.gem .gem-upload {
+    max-width: 720px;
+}
+
+.gem .gem-documents {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.gem .gem-documents li + li {
+    margin-top: 0.6rem;
+}
+
+.gem .gem-documents a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    overflow-wrap: anywhere;
+}
+
+.gem .gem-documents small {
+    display: block;
+}

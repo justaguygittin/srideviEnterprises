@@ -21,6 +21,9 @@ Author  : Srikar
 {% set gem_pages = [
     ('gem_orders', 'GeM orders', 'fa-landmark', url_for('gem.order_list'), none),
 ] if gem_access.gem else [] %}
+{% set bill_pages = [
+    ('vendor_bills', 'Vendor bills', 'fa-file-invoice', url_for('vendors.bill_list'), none),
+] if role == 'Admin' else [] %}
 {% set nav_groups = [
     {'key': 'sell', 'label': 'Sell', 'icon': 'fa-receipt', 'pages': [
         ('invoices', 'Invoices', 'fa-receipt', url_for('receipts.history'), counts.invoices),
@@ -34,7 +37,7 @@ Author  : Srikar
     ]},
     {'key': 'buy', 'label': 'Buy', 'icon': 'fa-truck', 'pages': [
         ('vendors', 'Vendors', 'fa-truck', url_for('vendors.vendor_list'), none),
-    ]},
+    ] + bill_pages},
 ] %}
 {% set manage_pages = [
     ('employees', 'Employees', 'fa-user-shield', url_for('admin.employees'), none),

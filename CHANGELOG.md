@@ -34,6 +34,29 @@ version string is `Config.APP_VERSION` in `config.py`, surfaced at runtime via
 
 ### Added
 
+- **GeM orders from the contract PDF** (`/employee/gem/contracts/upload`) — upload
+  the contract downloaded from GeM and the order form is filled in from it:
+  contract number and date, how it was won, buyer organisation (type, ministry,
+  department, office zone) and contact, paying authority, each product (brand,
+  model, GeM product id, quantity, unit, price, MRP, warranty, installation) and
+  each consignee with its delivery window. A "Check these" list says what to
+  confirm (GeM contracts do not print the GST rate). Nothing is saved until the
+  user confirms; the PDF is then kept with the order (private folder, GeM users
+  only). Contracts for another seller's GSTIN are refused. A GeM product linked to
+  a Sridevi product is remembered, so the next contract for it fills in the link
+  and GST rate. Typing orders in still works. Migration `026`; **new dependency
+  `pdfplumber`**. See `AI_CONTEXT.md` → "GeM Orders".
+
+- **Vendor bills** (`/employee/vendor-bills`, Admin only) — enter a vendor's
+  purchase bill: bill number and date, GST type (CGST+SGST, IGST, or none for
+  unregistered vendors), product lines picked from the catalog plus charge lines
+  such as freight, optional round off, with live totals. Saving adds the products
+  to stock in the same transaction, one `StockHistory` row per product linked to
+  the bill. Bills cannot be edited: an Admin cancels a wrong bill with a reason
+  (its stock is taken back out, refused if already sold) and enters it again.
+  Admins also see a vendor's bills on its page. Employees see only the stock
+  change, never the amounts. Migration `025`. See `AI_CONTEXT.md` → "Vendor Bills".
+
 - **GeM orders, stage 1** (`/employee/gem`) — GeM orders entered by hand
   (there is no official GeM API access yet, and nothing scrapes or logs in to
   the GeM portal): order, contract and bid numbers, buyer, one or more

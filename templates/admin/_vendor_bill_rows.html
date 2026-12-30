@@ -1,0 +1,33 @@
+{#
+=========================================================
+Project : Sridevi Enterprises
+File    : _vendor_bill_rows.html
+Purpose : Table of vendor bills, shared by the bill list and a vendor's
+          details page (Admin only). Needs `bills`; set `hide_vendor`
+          to leave the vendor column out.
+
+Author  : Srikar
+=========================================================
+#}
+<table class="vendors-table vendors-stack">
+    <thead>
+        <tr>
+            <th scope="col">Bill</th>
+            <th scope="col">Date</th>
+            {% if not hide_vendor %}<th scope="col">Vendor</th>{% endif %}
+            <th scope="col" class="bills-amount">Total</th>
+            <th scope="col">Status</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for bill in bills %}
+        <tr>
+            <td><a href="{{ url_for('vendors.bill_details', bill_id=bill.BillID) }}">{{ bill.BillNumber }}</a><small>{{ bill.LineCount }} {{ 'line' if bill.LineCount == 1 else 'lines' }}</small></td>
+            <td class="vendors-nowrap">{{ bill.BillDate.strftime('%d %b %Y') }}</td>
+            {% if not hide_vendor %}<td>{{ bill.VendorName }}</td>{% endif %}
+            <td class="vendors-nowrap bills-amount">₹{{ '{:,.2f}'.format(bill.BillTotal) }}</td>
+            <td class="vendors-nowrap">{% if bill.Status == 'Cancelled' %}<span class="bills-cancelled">Cancelled</span>{% else %}Posted{% endif %}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>

@@ -1,0 +1,66 @@
+{#
+=========================================================
+Project : Sridevi Enterprises
+File    : vendor_bills.html
+Purpose : Vendor bill list with search, status filter and paging
+          (Admin only).
+
+Author  : Srikar
+=========================================================
+#}
+{% extends "layout/portal.html" %}
+
+{% block title %}
+Vendor bills - Employee Portal - Sridevi Enterprises
+{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/vendors.css') }}">
+{% endblock %}
+
+{% block content %}
+{% set filtered = filters.search or filters.status %}
+<div class="vendors">
+    <div class="vendors-head">
+        <div>
+            <h1>Vendor bills</h1>
+            <span class="vendors-muted">{{ total_bills }} {{ 'bill' if total_bills == 1 else 'bills' }}{% if filtered %} found{% endif %} · Only admins can see this page.</span>
+        </div>
+        <div class="vendors-buttons">
+            <a href="{{ url_for('vendors.add_bill') }}" class="btn btn-primary"><i class="fas fa-plus" aria-hidden="true"></i>Add bill</a>
+        </div>
+    </div>
+
+    <form method="GET" action="{{ url_for('vendors.bill_list') }}" class="vendors-card vendors-filter" role="search">
+        <input type="search" name="search" value="{{ filters.search }}" class="form-control" placeholder="Bill number, vendor or item" aria-label="Search vendor bills">
+        <select name="status" class="form-select" aria-label="Status">
+            <option value="">All bills</option>
+            {% for status in statuses %}<option value="{{ status }}"{% if filters.status == status %} selected{% endif %}>{{ status }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary">Search</button>
+        {% if filtered %}
+        <a href="{{ url_for('vendors.bill_list') }}" class="btn btn-outline-secondary">Clear</a>
+        {% endif %}
+    </form>
+
+    <div class="vendors-card">
+        {% if bills %}
+        {% include "admin/_vendor_bill_rows.html" %}
+        {% elif filtered %}
+        <p class="mb-0">No bills match. Try a shorter search, or clear the filter.</p>
+        {% else %}
+        <p class="mb-0">No vendor bills yet. Add the first one when goods arrive with a bill.</p>
+        {% endif %}
+    </div>
+
+    {% if total_pages > 1 %}
+    <nav class="vendors-pages" aria-label="Bill pages">
+        {% if page > 1 %}<a class="btn btn-outline-secondary" href="{{ url_for('vendors.bill_list', page=page-1, search=filters.search or none, status=filters.status or none) }}">Previous</a>{% endif %}
+        {% for number in range(start_page, end_page + 1) %}
+        <a class="btn {{ 'btn-primary' if number == page else 'btn-outline-secondary' }}"{% if number == page %} aria-current="page"{% endif %} href="{{ url_for('vendors.bill_list', page=number, search=filters.search or none, status=filters.status or none) }}">{{ number }}</a>
+        {% endfor %}
+        {% if page < total_pages %}<a class="btn btn-outline-secondary" href="{{ url_for('vendors.bill_list', page=page+1, search=filters.search or none, status=filters.status or none) }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

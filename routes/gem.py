@@ -2,7 +2,8 @@
 =========================================================
 Project : Sridevi Enterprises
 File    : gem.py
-Purpose : GeM module routes (stage 1: orders entered by hand).
+Purpose : GeM module routes: orders entered by hand, or read from the
+          contract PDF downloaded from GeM (upload -> review -> save).
 
           Who gets in: Admins, and Employees an Admin has given GeM access
           (/admin/gem-access). Everyone else gets 403 - including Employees
@@ -17,10 +18,10 @@ Author  : Srikar
 import logging
 from functools import wraps
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, session, url_for
 
 from routes.employee import _paginate
-from services import gem_access_service, gem_order_service, gst_service
+from services import gem_access_service, gem_contract_service, gem_order_service, gst_service
 from services.csrf_service import csrf_protect
 
 logger = logging.getLogger(__name__)
@@ -133,17 +134,32 @@ def edit_order(order_id):
     return _order_form(order)
 
 
-def _order_form(order):
-    """Show and save the order form; `order` is None when adding."""
+def _order_form(order, contract: dict | None = None):
+    """
+    Show and save the order form; `order` is None when adding. `contract`
+    ({token, name, notes, duplicate}) when the form was filled in from an
+    uploaded contract PDF.
+    """
 
     order_id = order["GemOrderID"] if order else None
     form_data = gem_order_service.order_to_form(order) if order else {"consignees": [{}], "items": [{}]}
+    if contract:
+        form_data = contract["form"]
     updated_at = str(order["UpdatedAt"]) if order else ""
     errors: dict = {}
+    document = None
 
     if request.method == "POST":
         updated_at = request.form.get("updated_at", "")
+        token = "" if order else request.form.get("contract_token", "")
         form_data, errors = gem_order_service.validate_order(request.form)
+        if token:
+            document = gem_contract_service.pending_document(token)
+            contract = {"token": token, "name": gem_contract_service.pending_name(token), "notes": [],
+                        "duplicate": None}
+            if document is None:
+                errors["form"] = ("The uploaded contract is no longer available (uploads are kept for "
+                                  f"{gem_contract_service.PENDING_DAYS} days). Upload it again.")
         if not errors:
             duplicate = gem_order_service.find_duplicate(form_data["order_number"], order_id)
             if duplicate:
@@ -156,8 +172,14 @@ def _order_form(order):
                     )
                     flash("Order saved." if changed else "Nothing was changed.", "success" if changed else "info")
                 else:
-                    order_id = gem_order_service.create_order(form_data, session["UserID"], request.remote_addr)
-                    flash(f'GeM order {form_data["order_number"]} was added.', "success")
+                    order_id = gem_order_service.create_order(
+                        form_data, session["UserID"], request.remote_addr,
+                        source="Contract PDF" if document else "Manual", document=document,
+                    )
+                    if document:
+                        gem_contract_service.forget_pending(token)
+                    flash(f'GeM order {form_data["order_number"]} was added'
+                          f'{" with its contract PDF" if document else ""}.', "success")
                 return redirect(url_for("gem.order_details", order_id=order_id))
             except gem_order_service.DuplicateOrderError:
                 errors["order_number"] = "Someone else just added an order with this number."
@@ -183,7 +205,74 @@ def _order_form(order):
         states=sorted(gst_service.STATE_NAMES.items(), key=lambda pair: pair[1]),
         assignable=gem_access_service.get_assignable_users(),
         catalog=gem_order_service.get_catalog_choices(),
+        contract=contract,
     )
+
+
+# ---------------------------------------------------------------------------
+# Contract PDF import
+# ---------------------------------------------------------------------------
+
+@gem_bp.route("/employee/gem/contracts/upload", methods=["GET", "POST"])
+@_gem_access()
+@csrf_protect
+def upload_contract():
+    """Upload a GeM contract PDF; on success go to its review form."""
+
+    error = None
+    if request.method == "POST":
+        upload = request.files.get("contract")
+        if not upload or not upload.filename:
+            error = "Choose the contract PDF first."
+        elif not upload.filename.lower().endswith(".pdf"):
+            error = "Upload the contract as a PDF, as downloaded from GeM."
+        else:
+            try:
+                token = gem_contract_service.save_upload(upload)
+            except gem_contract_service.ContractReadError as problem:
+                error = str(problem)
+            else:
+                return redirect(url_for("gem.review_contract", token=token))
+    return _render("employee/gem_contract_upload.html", error=error,
+                   max_mb=gem_contract_service.MAX_BYTES // (1024 * 1024)), (400 if error else 200)
+
+
+@gem_bp.route("/employee/gem/contracts/<token>/review", methods=["GET"])
+@_gem_access()
+def review_contract(token):
+    """The order form, filled in from an uploaded contract, with notes on what to check."""
+
+    try:
+        result = gem_contract_service.review(token)
+    except gem_contract_service.ContractReadError as problem:
+        flash(str(problem), "warning")
+        return redirect(url_for("gem.upload_contract"))
+    if result is None:
+        flash("That upload is no longer available. Upload the contract again.", "warning")
+        return redirect(url_for("gem.upload_contract"))
+    result.update(token=token, name=gem_contract_service.pending_name(token))
+    return _order_form(None, contract=result)
+
+
+@gem_bp.route("/employee/gem/contracts/<token>/file", methods=["GET"])
+@_gem_access()
+def pending_contract_file(token):
+    """The uploaded PDF, before it is saved with an order (uploader only)."""
+
+    path = gem_contract_service.pending_path(token)
+    if path is None:
+        abort(404)
+    return send_file(path, mimetype="application/pdf", download_name=gem_contract_service.pending_name(token))
+
+
+@gem_bp.route("/employee/gem/orders/<int:order_id>/documents/<int:document_id>", methods=["GET"])
+@_gem_access()
+def order_document(order_id, document_id):
+    found = gem_contract_service.document_path(order_id, document_id)
+    if found is None:
+        abort(404)
+    path, name = found
+    return send_file(path, mimetype="application/pdf", download_name=name)
 
 
 @gem_bp.route("/employee/gem/orders/<int:order_id>/status", methods=["POST"])

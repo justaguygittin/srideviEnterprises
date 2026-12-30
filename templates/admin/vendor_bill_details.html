@@ -1,0 +1,145 @@
+{#
+=========================================================
+Project : Sridevi Enterprises
+File    : vendor_bill_details.html
+Purpose : One vendor bill (Admin only): lines and totals, the stock it
+          moved, and cancelling it.
+
+Author  : Srikar
+=========================================================
+#}
+{% extends "layout/portal.html" %}
+
+{% block title %}
+Bill {{ bill.BillNumber }} - Employee Portal - Sridevi Enterprises
+{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/vendors.css') }}">
+{% endblock %}
+
+{% macro money(value) %}₹{{ '{:,.2f}'.format(value) }}{% endmacro %}
+{% macro percent(value) %}{% set text = '%.2f'|format(value) %}{{ text[:-3] if text.endswith('.00') else text }}%{% endmacro %}
+
+{% block content %}
+{% set cancelled = bill.Status == 'Cancelled' %}
+{% set totals = bill.totals %}
+<div class="vendors">
+    <a href="{{ url_for('vendors.bill_list') }}" class="vendors-back"><i class="fas fa-arrow-left" aria-hidden="true"></i>All vendor bills</a>
+    <div class="vendors-head">
+        <div>
+            <h1>Bill {{ bill.BillNumber }}{% if cancelled %} <span class="bills-cancelled">Cancelled</span>{% endif %}</h1>
+            <span class="vendors-muted">From <a href="{{ url_for('vendors.vendor_details', vendor_id=bill.VendorID) }}">{{ bill.VendorName }}</a>, dated {{ bill.BillDate.strftime('%d %b %Y') }}</span>
+        </div>
+        <div class="vendors-buttons">
+            <a href="{{ url_for('vendors.add_bill', copy=bill.BillID) }}" class="btn btn-outline-secondary"><i class="fas fa-copy" aria-hidden="true"></i>{{ 'Enter again, corrected' if cancelled else 'Copy to a new bill' }}</a>
+        </div>
+    </div>
+
+    {% if cancelled %}
+    <div class="alert alert-warning">
+        Cancelled by {{ bill.CancelledName or 'unknown' }} on {{ bill.CancelledAt.strftime('%d %b %Y, %H:%M') }} UTC. Its stock was taken back out.
+        <div>Reason: {{ bill.CancelReason }}</div>
+    </div>
+    {% endif %}
+
+    <section class="vendors-card">
+        <h2>Lines</h2>
+        <table class="vendors-table vendors-stack">
+            <thead>
+                <tr>
+                    <th scope="col">#</th>
+                    <th scope="col">Item</th>
+                    <th scope="col" class="bills-amount">Qty</th>
+                    <th scope="col" class="bills-amount">Rate</th>
+                    <th scope="col" class="bills-amount">Taxable</th>
+                    <th scope="col" class="bills-amount">GST</th>
+                    <th scope="col" class="bills-amount">Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for line in bill.lines %}
+                <tr>
+                    <td>{{ line.Position }}</td>
+                    <td>
+                        {{ line.Description }}
+                        <small>
+                            {% if line.LineType == 'Product' %}Product: {{ line.CatalogName }}{% if not line.CatalogActive %} (inactive){% endif %}{% else %}Charge, no stock{% endif %}{% if line.HSN %} · HSN {{ line.HSN }}{% endif %}
+                        </small>
+                    </td>
+                    <td class="bills-amount">{{ line.Quantity }}</td>
+                    <td class="bills-amount vendors-nowrap">{{ money(line.UnitPrice) }}</td>
+                    <td class="bills-amount vendors-nowrap">{{ money(line.taxable) }}</td>
+                    <td class="bills-amount vendors-nowrap">{{ money(line.gst) }}{% if bill.TaxType != 'NONE' %}<small>{{ percent(line.GSTPercent) }}</small>{% endif %}</td>
+                    <td class="bills-amount vendors-nowrap">{{ money(line.line_total) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+
+    <div class="bills-columns">
+        <section class="vendors-card">
+            <h2>Total</h2>
+            <dl class="bills-totals">
+                <dt>Taxable value</dt><dd>{{ money(totals.taxable) }}</dd>
+                {% if bill.TaxType == 'CGST_SGST' %}
+                <dt>CGST</dt><dd>{{ money(totals.cgst) }}</dd>
+                <dt>SGST</dt><dd>{{ money(totals.sgst) }}</dd>
+                {% elif bill.TaxType == 'IGST' %}
+                <dt>IGST</dt><dd>{{ money(totals.igst) }}</dd>
+                {% endif %}
+                {% if totals.round_off %}<dt>Round off</dt><dd>{{ money(totals.round_off) }}</dd>{% endif %}
+                <dt class="bills-grand">Bill total</dt><dd class="bills-grand">{{ money(totals.grand_total) }}</dd>
+            </dl>
+            <p class="vendors-muted mb-0">{{ tax_types[bill.TaxType] }}.</p>
+        </section>
+
+        <section class="vendors-card">
+            <h2>Details</h2>
+            <dl class="vendors-details">
+                <dt>Vendor GSTIN</dt><dd>{{ 'Not registered' if bill.HasNoGSTIN else (bill.VendorGSTIN or 'Not added') }}</dd>
+                <dt>Entered by</dt><dd>{{ bill.CreatedName or 'unknown' }}, {{ bill.CreatedAt.strftime('%d %b %Y, %H:%M') }} UTC</dd>
+                <dt>Notes</dt><dd>{{ bill.Notes or 'None' }}</dd>
+            </dl>
+        </section>
+    </div>
+
+    <section class="vendors-card">
+        <h2>Stock changes</h2>
+        {% if bill.stock_moves %}
+        <table class="vendors-table vendors-stack">
+            <thead>
+                <tr><th scope="col">Product</th><th scope="col">Change</th><th scope="col">Stock</th><th scope="col">When</th></tr>
+            </thead>
+            <tbody>
+                {% for move in bill.stock_moves %}
+                <tr>
+                    <td><a href="{{ url_for('employee.product_details', product_id=move.ProductID) }}">{{ move.product_name }}</a></td>
+                    <td class="vendors-nowrap">{{ '+' if move.QuantityChanged > 0 }}{{ move.QuantityChanged }}</td>
+                    <td class="vendors-nowrap">{{ move.OldStock }} → {{ move.NewStock }}</td>
+                    <td class="vendors-nowrap">{{ move.UpdateDate.strftime('%d %b %Y, %H:%M') }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="mb-0">This bill has only charges, so it did not change any stock.</p>
+        {% endif %}
+    </section>
+
+    {% if not cancelled %}
+    <section class="vendors-card" id="cancel">
+        <h2>Cancel this bill</h2>
+        <p>Use this if the bill was entered wrongly. Its products are taken back out of stock. Then enter it again, corrected. A bill cannot be edited, so the stock history always matches.</p>
+        {% if cancel_error %}<div class="alert alert-danger" role="alert">{{ cancel_error }}</div>{% endif %}
+        <form method="POST" action="{{ url_for('vendors.cancel_bill', bill_id=bill.BillID) }}" data-confirm="Cancel bill {{ bill.BillNumber }} and take its stock back out?" onsubmit="return window.confirm(this.dataset.confirm);">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="reason" class="form-label">Reason <span class="vendors-muted">(required)</span></label>
+            <textarea id="reason" name="reason" rows="2" maxlength="500" class="form-control mb-3" required>{{ cancel_reason }}</textarea>
+            <button type="submit" class="btn btn-outline-danger"><i class="fas fa-ban" aria-hidden="true"></i>Cancel bill</button>
+        </form>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
