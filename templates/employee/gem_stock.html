@@ -1,0 +1,120 @@
+{#
+=========================================================
+Project : Sridevi Enterprises
+File    : gem_stock.html
+Purpose : GeM stock needed: every Sridevi product that open GeM orders
+          need, with what is in stock, reserved and free, how many to
+          buy, and the orders behind it. Admins can start a vendor bill
+          for everything that has to be bought. Quantities only.
+
+Author  : Srikar
+=========================================================
+#}
+{% extends "layout/portal.html" %}
+
+{% block title %}
+GeM stock needed - Employee Portal - Sridevi Enterprises
+{% endblock %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/gem.css') }}">
+{% endblock %}
+
+{% macro day(value) %}{{ value.strftime('%d %b %Y') if value else '—' }}{% endmacro %}
+
+{% block content %}
+{% set summary = needed.summary %}
+<div class="gem">
+    <div class="gem-head">
+        <div>
+            <h1>GeM stock needed</h1>
+            <span class="gem-muted">Products on open GeM orders that have not been dispatched yet ({{ summary.orders }} {{ 'order' if summary.orders == 1 else 'orders' }}).</span>
+        </div>
+        {% if access.admin and summary.to_buy_products %}
+        <div class="gem-buttons">
+            <a href="{{ url_for('vendors.add_bill', gem_shortfall=1) }}" class="btn btn-primary"><i class="fas fa-file-invoice" aria-hidden="true"></i>New vendor bill for what to buy</a>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="gem-buyer-stats" role="list">
+        <div role="listitem"><span>Products to buy</span><strong>{{ summary.to_buy_products }}</strong>{% if summary.to_buy_units %}<small>{{ summary.to_buy_units }} {{ 'unit' if summary.to_buy_units == 1 else 'units' }} in all</small>{% endif %}</div>
+        <div role="listitem"><span>Free stock to reserve</span><strong>{{ summary.to_reserve_products }}</strong><small>{{ 'product' if summary.to_reserve_products == 1 else 'products' }} with stock not yet reserved</small></div>
+        <div role="listitem"><span>Products needed</span><strong>{{ summary.products }}</strong></div>
+        <div role="listitem"><span>Lines not linked</span><strong>{{ summary.unlinked }}</strong><small>Not counted until linked</small></div>
+    </div>
+
+    <div class="gem-card">
+        <div class="gem-tabs" role="group" aria-label="Show">
+            <a href="{{ url_for('gem.stock_needed') }}" class="btn btn-sm {{ 'btn-primary' if show == 'short' else 'btn-outline-primary' }}"{% if show == 'short' %} aria-current="page"{% endif %}>Needs action</a>
+            <a href="{{ url_for('gem.stock_needed', show='all') }}" class="btn btn-sm {{ 'btn-primary' if show == 'all' else 'btn-outline-primary' }}"{% if show == 'all' %} aria-current="page"{% endif %}>All products</a>
+        </div>
+        {% if needed.products %}
+        <table class="gem-table gem-stack">
+            <thead>
+                <tr>
+                    <th scope="col">Product</th>
+                    <th scope="col" class="gem-num">Needed</th>
+                    <th scope="col" class="gem-num">In stock</th>
+                    <th scope="col" class="gem-num">Reserved</th>
+                    <th scope="col" class="gem-num" title="In stock and not reserved for any GeM order">Free</th>
+                    <th scope="col" class="gem-num">To buy</th>
+                    <th scope="col">Orders</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for product in needed.products %}
+                <tr>
+                    <td><a href="{{ url_for('employee.product_details', product_id=product.id) }}">{{ product.name }}</a>
+                        {% if product.brand or product.model %}<small>{{ [product.brand, product.model]|select|join(' · ') }}</small>{% endif %}
+                        {% if not product.active %}<small class="gem-stock-short">Deactivated: cannot be reserved or bought</small>{% endif %}
+                        {% if product.to_reserve %}<small>{{ product.to_reserve }} free {{ 'unit' if product.to_reserve == 1 else 'units' }} can be reserved now</small>{% endif %}</td>
+                    <td data-label="Needed" class="gem-num">{{ product.needed }}</td>
+                    <td data-label="In stock" class="gem-num">{{ product.stock }}</td>
+                    <td data-label="Reserved" class="gem-num">{{ product.reserved }}</td>
+                    <td data-label="Free" class="gem-num">{{ product.free }}</td>
+                    <td data-label="To buy" class="gem-num">{% if product.to_buy %}<strong class="gem-stock-short">{{ product.to_buy }}</strong>{% else %}—{% endif %}</td>
+                    <td data-label="Orders">
+                        <ul class="gem-stock-orders">
+                            {% for order in product.orders %}
+                            <li><a href="{{ url_for('gem.order_details', order_id=order.id) }}#stock">{{ order.number }}</a>
+                                <small>needs {{ order.needed }}{% if order.reserved %}, {{ order.reserved }} reserved{% endif %}{% if order.due %} · due {{ day(order.due) }}{% endif %}</small></li>
+                            {% endfor %}
+                        </ul>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <p class="gem-muted mt-3 mb-0">To buy = needed minus in stock. Reserving holds stock for one order without changing the stock count; staff reserve on each order's page (Purchase access). New stock from a vendor bill is not reserved automatically.</p>
+        {% else %}
+        <p class="mb-0">{% if show == 'short' %}Nothing to buy or reserve: every linked product on open GeM orders is reserved.{% else %}No open GeM order needs a linked product.{% endif %}</p>
+        {% endif %}
+    </div>
+
+    {% if needed.unlinked %}
+    <section class="gem-card" aria-labelledby="unlinked-heading">
+        <h2 id="unlinked-heading">Lines not linked to a Sridevi product</h2>
+        <p class="gem-muted">These are not counted above. Edit the order and pick the Sridevi product on the line; the GeM catalogue id is remembered for the next contract.</p>
+        <table class="gem-table gem-stack">
+            <thead>
+                <tr>
+                    <th scope="col">Order</th>
+                    <th scope="col">Product on the order</th>
+                    <th scope="col" class="gem-num">Qty</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for line in needed.unlinked %}
+                <tr>
+                    <td data-label="Order"><a href="{{ url_for('gem.edit_order', order_id=line.GemOrderID) }}">{{ line.OrderNumber }}</a><small>{{ line.Status }}{% if line.DeliveryDueDate %} · due {{ day(line.DeliveryDueDate) }}{% endif %}</small></td>
+                    <td data-label="Product">{{ line.ProductName }}{% if line.GemCatalogueID %}<small>GeM catalogue {{ line.GemCatalogueID }}</small>{% endif %}</td>
+                    <td data-label="Qty" class="gem-num">{{ line.Quantity }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

@@ -70,6 +70,9 @@ Add vendor bill - Employee Portal - Sridevi Enterprises
         </div>
     </div>
 
+    {% if from_gem %}
+    <div class="alert alert-info">Filled in from <a href="{{ url_for('gem.stock_needed') }}">GeM stock needed</a>: one line per product open GeM orders are short of, with the quantity to buy. Add the vendor, bill number and rates, and change the quantities to what the vendor actually billed. Saving adds the stock; then reserve it on each GeM order.</div>
+    {% endif %}
     {% if copied_from %}
     <div class="alert alert-info">Copied from bill {{ copied_from.BillNumber }}{% if copied_from.Status == 'Cancelled' %} (cancelled){% endif %}. Correct what was wrong, then save.</div>
     {% endif %}

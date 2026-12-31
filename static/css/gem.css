@@ -447,3 +447,37 @@ Author  : Srikar
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+/* GeM stock: reserved / short markers, the stock card and the stock needed list */
+.gem .gem-stock-ok {
+    color: #067647;
+}
+
+.gem .gem-stock-short {
+    color: #B42318;
+}
+
+.gem .gem-stock-table td small {
+    display: block;
+}
+
+.gem .gem-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.gem .gem-stock-orders {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.gem .gem-stock-orders li + li {
+    margin-top: 0.35rem;
+}
+
+.gem .gem-stock-orders small {
+    display: block;
+}

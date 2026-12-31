@@ -32,7 +32,7 @@ import mysql.connector
 from mysql.connector import errorcode
 
 from database.db import fetch_all, fetch_one, transaction
-from services import gem_buyer_service, gst_service
+from services import gem_buyer_service, gem_stock_service, gst_service
 from services.gem_access_service import get_assignable_users
 from services.product_service import (  # noqa: F401  (catalog_reference/get_catalog_choices are used via this module too)
     CATALOG_REF as _CATALOG_REF,
@@ -91,6 +91,11 @@ CLOSED = (COMPLETED, CANCELLED)
 # An order in one of these has been delivered (or is closed / returned), so
 # it can no longer be late for delivery.
 _NOT_DUE = tuple(name for name, _ in FLOW[_FLOW_INDEX["Delivered"]:]) + ("Returned / Rejected", CANCELLED)
+# Orders in these still need their goods, so they can hold reserved stock
+# (gem_stock_service). Moving an order to any other status releases it:
+# from "Dispatched" on the goods have left (stock out comes with the
+# dispatch stage); Returned / Rejected, Completed and Cancelled are done.
+NEEDS_STOCK = tuple(name for name, _ in FLOW[:_FLOW_INDEX["Dispatched"]]) + ("On Hold", "Dispute / Issue")
 
 AREA_LABELS = {
     "orders": "Orders", "purchase": "Purchase", "logistics": "Logistics",
@@ -538,7 +543,9 @@ def update_order(order_id: int, data: dict[str, Any], expected_updated_at: str, 
     """
     Save an edited order. Consignees and items are replaced as a whole
     (nothing references them yet - a later stage that links invoices or
-    dispatches to items must switch this to in-place updates).
+    dispatches to items must switch this to in-place updates). Stock
+    reservations are per order and product, so they survive this; they
+    are trimmed to what the edited order still needs.
 
     Refuses with OrderChangedError if someone saved the order after this
     form was opened (UpdatedAt no longer matches), and with
@@ -627,6 +634,7 @@ def update_order(order_id: int, data: dict[str, Any], expected_updated_at: str, 
                 cursor.execute("DELETE FROM GemOrderConsignees WHERE GemOrderID = %s;", (order_id,))
                 _insert_lines(cursor, order_id, data)
                 _remember_product_links(cursor, data["items"], user_id)
+                changes += gem_stock_service.trim_after_edit(cursor, order_id)
             _log(cursor, order_id, "edited", user_id, ip, detail="\n".join(changes))
             return True
         finally:
@@ -650,8 +658,12 @@ def reason_required(current: str, new: str) -> bool:
 
 
 def change_status(order_id: int, expected_status: str, new_status: str, reason: str,
-                  access: dict[str, bool], user_id: int, ip: str | None) -> None:
-    """Move an open order to another status, recording who, when and why."""
+                  access: dict[str, bool], user_id: int, ip: str | None) -> list[str]:
+    """
+    Move an open order to another status, recording who, when and why.
+    Leaving NEEDS_STOCK releases the order's reserved stock in the same
+    transaction; returns the released lines (usually empty).
+    """
 
     reason = (reason or "").strip()
     if new_status not in STATUS_AREA:
@@ -684,6 +696,11 @@ def change_status(order_id: int, expected_status: str, new_status: str, reason: 
                 (new_status, user_id, order_id),
             )
             _log(cursor, order_id, "status", user_id, ip, old_status=current, new_status=new_status, reason=reason)
+            if new_status not in NEEDS_STOCK:
+                return gem_stock_service.release_order(
+                    order_id, user_id, ip, why=f'Released: the order moved to "{new_status}".', cursor=cursor
+                )
+            return []
         finally:
             cursor.close()
 

@@ -14,7 +14,7 @@ from math import ceil
 
 from flask import Blueprint, abort, flash, render_template, request, session, redirect, url_for
 from config import Config
-from services import email_service, password_service
+from services import email_service, gem_stock_service, password_service
 from services.auth_service import authenticate_employee, get_employee_id_for_user, login_throttle_subject
 from services.csrf_service import csrf_protect, validate_csrf
 from services.department_service import (
@@ -921,6 +921,9 @@ def inventory_transaction():
                     form_data["quantity_input"],
                 )
                 flash("Inventory transaction recorded successfully.", "success")
+                warning = gem_stock_service.stock_warning([form_data["product_id"]])
+                if warning:
+                    flash(warning, "warning")
                 return redirect(url_for("employee.inventory"))
 
     return render_template(
@@ -930,8 +933,17 @@ def inventory_transaction():
         current_page="inventory",
         form_data=form_data,
         errors=errors,
-        products=get_products_for_transaction(),
+        products=_with_gem_reserved(get_products_for_transaction()),
     )
+
+
+def _with_gem_reserved(products):
+    """Add each product's units held for GeM orders, for the form's warning."""
+
+    reserved = gem_stock_service.reserved_totals()
+    for product in products:
+        product["gem_reserved"] = reserved.get(product["id"], 0)
+    return products
 
 
 @employee_bp.route("/employee/departments", methods=["GET"])

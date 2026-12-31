@@ -2,8 +2,8 @@
 =========================================================
 Project : Sridevi Enterprises
 File    : gem_order_details.html
-Purpose : One GeM order: details, consignees, products, status change,
-          internal notes and the full history.
+Purpose : One GeM order: details, consignees, products, reserved stock,
+          status change, internal notes and the full history.
 
 Author  : Srikar
 =========================================================
@@ -151,7 +151,9 @@ GeM order {{ order.OrderNumber }} - Employee Portal - Sridevi Enterprises
                                 {% if item.GemCatalogueID %}<small>GeM catalogue {{ item.GemCatalogueID }}</small>{% endif %}
                                 {% if item.MRP %}<small>MRP {{ money(item.MRP) }}</small>{% endif %}
                                 {% if item.DeliveryBy %}<small>Deliver {% if item.DeliveryStart %}{{ item.DeliveryStart.strftime('%d %b') }} – {% else %}by {% endif %}{{ item.DeliveryBy.strftime('%d %b %Y') }}</small>{% endif %}
-                                {% if item.ProductID %}<small>Sridevi product: <a href="{{ url_for('employee.product_details', product_id=item.ProductID) }}">{{ item.CatalogName }}</a>{% if not item.ProductActive %} (inactive){% endif %}</small>{% endif %}
+                                {% if item.ProductID %}<small>Sridevi product: <a href="{{ url_for('employee.product_details', product_id=item.ProductID) }}">{{ item.CatalogName }}</a>{% if not item.ProductActive %} (inactive){% endif %}</small>
+                                {% if stock.needs_stock %}<small class="{{ 'gem-stock-ok' if not item.short else 'gem-stock-short' }}">{% if not item.short %}Stock reserved{% elif item.reserved %}{{ item.reserved }} of {{ item.Quantity }} reserved{% else %}No stock reserved{% endif %}</small>{% endif %}
+                                {% elif stock.needs_stock %}<small class="gem-stock-short">Not linked to a Sridevi product, so no stock can be reserved</small>{% endif %}
                                 {% if item.Warranty %}<small>Warranty: {{ item.Warranty }}</small>{% endif %}
                                 {% if item.InstallationRequired %}<small>Installation required</small>{% endif %}
                             </td>
@@ -218,6 +220,58 @@ GeM order {{ order.OrderNumber }} - Employee Portal - Sridevi Enterprises
                 {% endif %}
             </section>
 
+            <section class="gem-card" id="stock">
+                <h2>Stock</h2>
+                {% if not stock.products %}
+                <p class="mb-0 gem-muted">{% if stock.unlinked %}No line is linked to a Sridevi product yet. {% if not order.closed %}<a href="{{ url_for('gem.edit_order', order_id=order.GemOrderID) }}">Edit the order</a> and pick the product on each line to reserve stock.{% endif %}{% else %}This order has no products.{% endif %}</p>
+                {% else %}
+                {% if not stock.needs_stock %}
+                <p class="gem-muted">This order is "{{ order.Status }}", so it no longer holds stock.</p>
+                {% endif %}
+                <table class="gem-table gem-stock-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Product</th>
+                            <th scope="col" class="gem-num">Needed</th>
+                            <th scope="col" class="gem-num">Reserved</th>
+                            <th scope="col" class="gem-num" title="In stock and not reserved for any GeM order">Free</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for product in stock.products %}
+                        <tr>
+                            <td>{{ product.name }}{% if not product.active %} <small>(inactive)</small>{% endif %}
+                                <small>{{ product.stock }} in stock{% if product.short and stock.needs_stock %} · <span class="gem-stock-short">{{ product.short }} short</span>{% endif %}</small></td>
+                            <td class="gem-num">{{ product.needed }}</td>
+                            <td class="gem-num">{{ product.reserved }}</td>
+                            <td class="gem-num">{{ product.free }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% if stock.unlinked and stock.needs_stock %}<p class="gem-muted mt-2 mb-0">{{ stock.unlinked|length }} line{{ 's are' if stock.unlinked|length > 1 else ' is' }} not linked to a Sridevi product and not counted.</p>{% endif %}
+                {% if stock.needs_stock %}
+                {% if access.purchase %}
+                <div class="gem-buttons mt-3">
+                    {% if stock.short %}
+                    <form method="POST" action="{{ url_for('gem.reserve_stock', order_id=order.GemOrderID) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-primary"{% if not stock.can_reserve %} disabled aria-describedby="stock-hint"{% endif %}><i class="fas fa-box" aria-hidden="true"></i>Reserve free stock</button>
+                    </form>
+                    {% endif %}
+                    {% if stock.can_release %}
+                    <form method="POST" action="{{ url_for('gem.release_stock', order_id=order.GemOrderID) }}" data-confirm="Release all stock reserved for this order? Other orders can then reserve it." onsubmit="return window.confirm(this.dataset.confirm)">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-outline-secondary">Release</button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% endif %}
+                <p class="form-text mb-0" id="stock-hint">{% if stock.short and not stock.can_reserve %}No free stock for what is missing. <a href="{{ url_for('gem.stock_needed') }}">See GeM stock needed</a>.{% elif stock.short %}Reserving holds free stock for this order; the stock count itself does not change.{% else %}Everything this order needs is reserved.{% endif %}{% if not access.purchase %} Reserving needs Purchase access.{% endif %}</p>
+                {% endif %}
+                {% endif %}
+            </section>
+
             <section class="gem-card" id="notes">
                 <h2>Internal notes</h2>
                 <p class="gem-muted">Only people with GeM access see these. Notes cannot be edited or deleted.</p>
@@ -246,6 +300,7 @@ GeM order {{ order.OrderNumber }} - Employee Portal - Sridevi Enterprises
                         {% if entry.ActivityType == 'created' %}<strong>Order added</strong> as {{ entry.NewStatus }}
                         {% elif entry.ActivityType == 'status' %}<strong>{{ entry.OldStatus }} → {{ entry.NewStatus }}</strong>
                         {% elif entry.ActivityType == 'reopened' %}<strong>Reopened</strong>: {{ entry.OldStatus }} → {{ entry.NewStatus }}
+                        {% elif entry.ActivityType == 'stock' %}<strong>Stock reservation</strong>
                         {% else %}<strong>Order edited</strong>{% endif %}
                         {% if entry.Detail %}<div class="gem-pre gem-muted">{{ entry.Detail }}</div>{% endif %}
                         {% if entry.Reason %}<div class="gem-pre">Reason: {{ entry.Reason }}</div>{% endif %}

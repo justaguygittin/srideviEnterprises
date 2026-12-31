@@ -20,7 +20,7 @@ from datetime import date
 from flask import Blueprint, Response, abort, flash, redirect, render_template, request, session, url_for
 
 from routes.employee import EMPLOYEE_PORTAL_ROLES, _paginate
-from services import vendor_bill_service, vendor_import_service, vendor_service
+from services import gem_stock_service, vendor_bill_service, vendor_import_service, vendor_service
 from services.auth_service import get_employee_id_for_user
 from services.csrf_service import csrf_protect
 
@@ -260,6 +260,9 @@ def cancel_bill(bill_id):
             cancel_error=str(problem), cancel_reason=reason,
         ), 400
     flash(f"Bill {bill['BillNumber']} was cancelled and its stock taken back out.", "success")
+    warning = gem_stock_service.stock_warning([line["ProductID"] for line in bill["lines"] if line["ProductID"]])
+    if warning:
+        flash(warning, "warning")
     return redirect(url_for("vendors.bill_details", bill_id=bill_id))
 
 
@@ -272,6 +275,7 @@ def add_bill():
     errors: dict = {}
     form_data: dict = {"items": [{"kind": "product"}], "bill_date": date.today().isoformat()}
     copied_from = None
+    from_gem = False
 
     if request.method == "POST":
         form_data, errors = vendor_bill_service.validate_bill(request.form)
@@ -294,6 +298,14 @@ def add_bill():
     else:
         copy_id = request.args.get("copy", type=int)
         vendor_id = request.args.get("vendor_id", type=int)
+        if request.args.get("gem_shortfall") == "1":
+            # Started from GeM stock needed: one line per product to buy.
+            items = gem_stock_service.bill_items_to_buy()
+            if items:
+                form_data["items"] = items
+                from_gem = True
+            else:
+                flash("Open GeM orders are not short of any product right now.", "info")
         if copy_id:
             source = vendor_bill_service.get_bill(copy_id)
             if source is None:
@@ -312,6 +324,7 @@ def add_bill():
         form_data=form_data,
         errors=errors,
         copied_from=copied_from,
+        from_gem=from_gem,
         tax_types=vendor_bill_service.TAX_TYPES,
         line_types=vendor_bill_service.LINE_TYPES,
         vendors=vendor_bill_service.get_vendor_choices(),

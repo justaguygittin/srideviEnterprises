@@ -3,8 +3,9 @@
 Project : Sridevi Enterprises
 File    : gem.py
 Purpose : GeM module routes: orders entered by hand, or read from the
-          contract PDF downloaded from GeM (upload -> review -> save), and
-          the buyers register (buyers grouped across orders).
+          contract PDF downloaded from GeM (upload -> review -> save), the
+          buyers register (buyers grouped across orders), and stock for
+          GeM orders (reserve per order, GeM stock needed).
 
           Who gets in: Admins, and Employees an Admin has given GeM access
           (/admin/gem-access). Everyone else gets 403 - including Employees
@@ -22,7 +23,14 @@ from functools import wraps
 from flask import Blueprint, abort, flash, redirect, render_template, request, send_file, session, url_for
 
 from routes.employee import _paginate
-from services import gem_access_service, gem_buyer_service, gem_contract_service, gem_order_service, gst_service
+from services import (
+    gem_access_service,
+    gem_buyer_service,
+    gem_contract_service,
+    gem_order_service,
+    gem_stock_service,
+    gst_service,
+)
 from services.csrf_service import csrf_protect
 
 logger = logging.getLogger(__name__)
@@ -110,6 +118,7 @@ def order_details(order_id):
     return _render(
         "employee/gem_order_details.html",
         order=order,
+        stock=gem_stock_service.order_stock(order),
         next_statuses=gem_order_service.allowed_statuses(order["Status"], access),
         reopen_statuses=[name for name, _ in gem_order_service.FLOW if name != gem_order_service.COMPLETED],
         flow_names=[name for name, _ in gem_order_service.FLOW],
@@ -284,7 +293,7 @@ def order_document(order_id, document_id):
 @csrf_protect(redirect_endpoint="gem.order_list")
 def change_status(order_id):
     try:
-        gem_order_service.change_status(
+        released = gem_order_service.change_status(
             order_id,
             request.form.get("current_status", ""),
             request.form.get("status", ""),
@@ -294,6 +303,12 @@ def change_status(order_id):
             request.remote_addr,
         )
         flash(f'Status changed to "{request.form.get("status")}".', "success")
+        if released:
+            message = "The order's reserved stock was released."
+            if request.form.get("status") not in ("Cancelled", "Returned / Rejected"):
+                message += (" Stock quantities have not changed: record a Stock Out in Inventory for the goods "
+                            "that have left.")
+            flash(message, "info")
     except gem_order_service.StatusChangeError as problem:
         flash(str(problem), "warning")
     return redirect(url_for("gem.order_details", order_id=order_id))
@@ -312,6 +327,56 @@ def reopen_order(order_id):
     except gem_order_service.StatusChangeError as problem:
         flash(str(problem), "warning")
     return redirect(url_for("gem.order_details", order_id=order_id))
+
+
+def _purchase_only():
+    if not gem_access_service.current_access().get("purchase"):
+        abort(403)
+
+
+@gem_bp.route("/employee/gem/orders/<int:order_id>/stock/reserve", methods=["POST"])
+@_gem_access()
+@csrf_protect(redirect_endpoint="gem.order_list")
+def reserve_stock(order_id):
+    """Purchase area: hold free stock for this order."""
+
+    _purchase_only()
+    try:
+        changes = gem_stock_service.reserve_order(order_id, session["UserID"], request.remote_addr)
+        flash("Stock reserved. " + "; ".join(changes), "success")
+    except gem_stock_service.StockError as problem:
+        flash(str(problem), "warning")
+    return redirect(url_for("gem.order_details", order_id=order_id) + "#stock")
+
+
+@gem_bp.route("/employee/gem/orders/<int:order_id>/stock/release", methods=["POST"])
+@_gem_access()
+@csrf_protect(redirect_endpoint="gem.order_list")
+def release_stock(order_id):
+    """Purchase area: give back everything this order holds."""
+
+    _purchase_only()
+    try:
+        gem_stock_service.release_order(order_id, session["UserID"], request.remote_addr,
+                                        why="Released by hand.")
+        flash("The order's reserved stock was released.", "success")
+    except gem_stock_service.StockError as problem:
+        flash(str(problem), "warning")
+    return redirect(url_for("gem.order_details", order_id=order_id) + "#stock")
+
+
+@gem_bp.route("/employee/gem/stock", methods=["GET"])
+@_gem_access()
+def stock_needed():
+    """Products open GeM orders need: what to buy and what can be reserved."""
+
+    show = "all" if request.args.get("show") == "all" else "short"
+    return _render(
+        "employee/gem_stock.html",
+        current_page="gem_stock",
+        needed=gem_stock_service.get_stock_needed(show),
+        show=show,
+    )
 
 
 @gem_bp.route("/employee/gem/orders/<int:order_id>/notes", methods=["POST"])

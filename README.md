@@ -6,7 +6,7 @@ A Flask + MariaDB showroom management system for Sridevi Enterprises: a customer
 digital showroom, plus an internal employee portal for product, inventory, department,
 customer, and enquiry management.
 
-Current Version: **v1.3.0**
+Current Version: **v1.4.0**
 
 The website is a **digital showroom, not an e-commerce site** — it displays products and
 collects enquiries. No prices, carts, or payments appear anywhere on it.
@@ -192,7 +192,7 @@ See [AI_CONTEXT.md](AI_CONTEXT.md) before making changes.
 
 ---
 
-## Known Limitations (v1.3.0)
+## Known Limitations (v1.4.0)
 
 - Enquiry status is displayed but cannot yet be updated from the portal
 - Employee accounts can be added by an Admin (`/admin/employees/add`); there is no edit or

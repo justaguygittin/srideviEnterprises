@@ -14,6 +14,33 @@ Nothing yet.
 
 ---
 
+## [v1.4.0] — 2026-12-31
+
+### Added
+
+- **Stock for GeM orders.** Each order page has a **Stock** card: per Sridevi
+  product, what the order needs, what is reserved for it and what is free. Staff
+  with Purchase access press **Reserve free stock** to set free stock aside for that
+  order; what cannot be covered shows as short, and each product line says how much
+  of it is reserved. A reservation is a hold: the stock count does not change and no
+  stock history is written. Pressing Reserve again tops up; **Release** gives it back.
+  New stock is never handed out automatically — staff decide which order gets it.
+- Reservations are released automatically when an order moves to Dispatched or any
+  later step, Returned / Rejected, Completed or Cancelled (On Hold and Dispute keep
+  them), and are trimmed when an edit lowers a quantity or removes a product. Every
+  change is in the order's history.
+- **GeM stock needed** (`/employee/gem/stock`): every product open, undispatched GeM
+  orders need, with needed, in stock, reserved, free and **to buy**, the orders
+  behind each, and lines not yet linked to a Sridevi product. Admins get **New vendor
+  bill for what to buy**, which opens the bill form with those products and
+  quantities filled in.
+- A manual Stock Out or Adjustment, or cancelling a vendor bill, that leaves less
+  stock than GeM orders have reserved shows a warning (it is still allowed).
+- Migration `028_gem_stock_reservations.sql` (rollback
+  `028_gem_stock_reservations_rollback.sql`).
+
+---
+
 ## [v1.3.0] — 2026-12-30
 
 ### Added

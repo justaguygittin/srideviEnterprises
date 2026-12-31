@@ -253,6 +253,7 @@ Inventory Transaction - Employee Portal - Sridevi Enterprises
                     <dt>Reason</dt>
                     <dd id="confirm-reason"></dd>
                 </dl>
+                <div class="alert alert-warning mt-3 mb-0" id="confirm-gem-warning" hidden></div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -320,6 +321,15 @@ Inventory Transaction - Employee Portal - Sridevi Enterprises
         return null;
     }
 
+    // Units held for GeM orders (gem_stock_service). Going below them is
+    // allowed - the user chose a warning, not a block - but those orders
+    // then show a shortfall.
+    function gemWarning(product, newStock) {
+        if (!product || newStock === null || !product.gem_reserved || newStock >= product.gem_reserved) return "";
+        return product.gem_reserved + " units of this product are reserved for GeM orders. With " + newStock +
+            " in stock, those orders will show a shortfall.";
+    }
+
     function updateFieldLabels() {
         var type = selectedType();
         if (type === "adjustment") {
@@ -363,7 +373,7 @@ Inventory Transaction - Employee Portal - Sridevi Enterprises
             newStockHint.textContent = "Cannot stock out " + qty + " units — only " + product.stock_quantity + " currently in stock.";
             newStockHint.classList.add("text-danger");
         } else {
-            newStockHint.textContent = "New stock will be " + newStock + " units.";
+            newStockHint.textContent = "New stock will be " + newStock + " units. " + gemWarning(product, newStock);
             newStockHint.classList.remove("text-danger");
         }
 
@@ -405,6 +415,9 @@ Inventory Transaction - Employee Portal - Sridevi Enterprises
         document.getElementById("confirm-quantity").textContent = qty;
         document.getElementById("confirm-new-stock").textContent = newStock;
         document.getElementById("confirm-reason").textContent = reasonInput.value.trim();
+        var gemWarningEl = document.getElementById("confirm-gem-warning");
+        gemWarningEl.textContent = gemWarning(product, newStock);
+        gemWarningEl.hidden = !gemWarningEl.textContent;
 
         var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
         modal.show();
